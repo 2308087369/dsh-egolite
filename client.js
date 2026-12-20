@@ -1,0 +1,1653 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-egolite',
+  factory(require) {
+    const React = require('react');
+    const h = React.createElement;
+    const { useEffect, useId, useRef, useState, useSyncExternalStore } = React;
+
+    const NAMESPACE = 'egolite';
+    const KIND = 'egolite';
+    const TAB_ID = '@local/dsh-egolite';
+
+    const en = {
+      'tabTitle': 'Ego Lite',
+      'guide.title': 'Ego Lite browser',
+      'guide.description': 'A live browser page the agent can control.',
+      'status.live': 'Connected · agent ready',
+      'status.starting': 'Starting Ego Lite',
+      'status.connecting': 'Connecting',
+      'status.reconnecting': 'Reconnecting',
+      'status.error': 'Not connected',
+      'status.idle': 'Starting Ego Lite',
+      'action.reload': 'Reload page',
+      'action.reconnect': 'Reconnect',
+      'mode.aria': 'Browsing mode',
+      'mode.embed': 'Embedded',
+      'mode.mirror': 'Read-only mirror',
+      'mode.embed.tip': 'Embedded mode: interact directly with the Ego Lite page in this panel.',
+      'mode.mirror.tip': 'Read-only mirror mode: view only; the agent operates the page.',
+      'embed.note': 'Embedded browser · click and type directly in the page',
+      'newtab.hint.embed': 'Type a URL in the address bar, or click directly in the page to interact.',
+      'address.label': 'Address bar',
+      'address.placeholder': 'Enter a URL and press Enter',
+      'address.go': 'Open address',
+      'nav.back': 'Back',
+      'nav.forward': 'Forward',
+      'tab.new': 'New tab',
+      'tab.close': 'Close tab',
+      'tab.closeAria': 'Close tab {title}',
+      'tab.untitled': 'Untitled',
+      'tabs.aria': 'Ego Lite tabs',
+      'keyboard.label': 'Keyboard input to the Ego Lite page',
+      'dialog.aria': 'Page dialog',
+      'dialog.accept': 'OK',
+      'dialog.cancel': 'Cancel',
+      'dialog.blocked': 'Switch to embedded mode to respond to this page dialog.',
+      'error.navigateFailed': 'Navigation failed',
+      'error.tabFailed': 'Tab action failed',
+      'error.dialogFailed': 'Dialog action failed',
+      'dialog.title': 'Page dialog',
+      'loading.navigate': 'Opening page…',
+      'loading.history': 'Navigating…',
+      'loading.tab': 'Updating tabs…',
+      'shortcuts.tip': 'Ctrl/Cmd+L: focus address bar · Ctrl/Cmd+T: new tab · Ctrl/Cmd+W: close tab · Ctrl/Cmd+R or F5: reload · Alt+←/→: back/forward · Ctrl/Cmd+V: paste text into the page',
+      'quality.tip': 'Raw frame: {w}×{h} device pixels · live CDP stream',
+      'help.button': 'Keyboard shortcuts',
+      'help.title': 'Keyboard shortcuts',
+      'help.close': 'Close keyboard shortcuts',
+      'help.note': 'Shortcuts work while focus is inside the Ego Lite pane. Click the page to keep browsing.',
+      'help.address': 'Focus address bar',
+      'help.newTab': 'New tab',
+      'help.closeTab': 'Close current tab',
+      'help.reload': 'Reload page',
+      'help.history': 'Back / Forward',
+      'help.paste': 'Paste text into page',
+      'help.pageTab': 'Move focus inside page',
+      'frame.aria': 'Ego Lite live browser page. Remote content is rendered as an image; ask the agent to use egolite snapshot for accessible text.',
+      'footer.sharedTip.embed': 'All DSH sessions share this Ego Lite page. Switch tabs from the tab bar, or ask the agent.',
+      'embed.note.tip': 'Native browser UI such as context menus, native select popups, file pickers and downloads stays in the Ego Lite window; you can also ask the agent to handle those.',
+      'readonly.badge': 'Read-only',
+      'readonly.tooltip': 'Read-only live mirror. Ask the agent in chat to operate this page.',
+      'readonly.hint': 'Read-only mirror — ask the agent in chat to operate this page.',
+      'newtab.hint': 'Ask the agent in chat to open a page, for example “use egolite to open example.com”.',
+      'mirror.note': 'Live mirror · actions are performed by the agent',
+      'url.waiting': 'Waiting for a page…',
+      'loading.title': 'Opening Ego Lite…',
+      'loading.body': 'The agent-controlled browser will appear here.',
+      'error.title': 'Ego Lite is not connected',
+      'error.body': 'Make sure ego lite is installed and running, then reconnect.',
+      'error.retry': 'Reconnect',
+      'error.detail': 'Technical detail',
+      'error.reloadFailed': 'Reload failed',
+      'error.reconnectFailed': 'Reconnect failed',
+      'frame.alt': 'Live Ego Lite browser page',
+      'frame.stale': 'Last frame · updating',
+      'tabs.one': '1 tab',
+      'tabs.many': '{n} tabs',
+      'footer.selected': 'Page {label}',
+      'footer.sharedLabel': 'Shared across sessions',
+      'footer.sharedTip': 'All DSH sessions share this Ego Lite page. Ask the agent to switch Ego Lite tabs.',
+    };
+
+    const zh = {
+      'tabTitle': 'Ego Lite',
+      'guide.title': 'Ego Lite 浏览器',
+      'guide.description': '由 agent 实时控制的浏览器页面。',
+      'status.live': '已连接 · Agent 可控',
+      'status.starting': '正在启动 Ego Lite',
+      'status.connecting': '正在连接',
+      'status.reconnecting': '正在重连',
+      'status.error': '未连接',
+      'status.idle': '正在启动 Ego Lite',
+      'action.reload': '刷新页面',
+      'action.reconnect': '重新连接',
+      'mode.aria': '浏览模式',
+      'mode.embed': '嵌入模式',
+      'mode.mirror': '只读镜像',
+      'mode.embed.tip': '嵌入模式：可直接在此面板中操作 Ego Lite 页面。',
+      'mode.mirror.tip': '只读镜像模式：画面只读，页面由 Agent 操作。',
+      'embed.note': '嵌入模式 · 可直接点击/输入操作页面',
+      'newtab.hint.embed': '在地址栏输入网址，或直接点击页面开始浏览。',
+      'address.label': '地址栏',
+      'address.placeholder': '输入网址后按 Enter',
+      'address.go': '打开网址',
+      'nav.back': '后退',
+      'nav.forward': '前进',
+      'tab.new': '新建标签页',
+      'tab.close': '关闭标签页',
+      'tab.closeAria': '关闭标签页 {title}',
+      'tab.untitled': '未命名',
+      'tabs.aria': 'Ego Lite 标签页',
+      'keyboard.label': '输入到 Ego Lite 页面的键盘输入',
+      'dialog.aria': '页面对话框',
+      'dialog.accept': '确定',
+      'dialog.cancel': '取消',
+      'dialog.blocked': '切换到嵌入模式后可处理此页面对话框。',
+      'error.navigateFailed': '导航失败',
+      'error.tabFailed': '标签页操作失败',
+      'error.dialogFailed': '对话框操作失败',
+      'dialog.title': '页面对话框',
+      'loading.navigate': '正在打开网页…',
+      'loading.history': '正在导航…',
+      'loading.tab': '正在更新标签页…',
+      'shortcuts.tip': 'Ctrl/Cmd+L 聚焦地址栏 · Ctrl/Cmd+T 新建标签页 · Ctrl/Cmd+W 关闭标签页 · Ctrl/Cmd+R 或 F5 刷新 · Alt+←/→ 后退/前进 · Ctrl/Cmd+V 粘贴文本到页面',
+      'quality.tip': '原始画面 {w}×{h} 设备像素 · CDP 实时流',
+      'help.button': '键盘快捷键',
+      'help.title': '键盘快捷键',
+      'help.close': '关闭快捷键说明',
+      'help.note': '快捷键在 Ego Lite 面板内生效；点击页面可继续浏览。',
+      'help.address': '聚焦地址栏',
+      'help.newTab': '新建标签页',
+      'help.closeTab': '关闭当前标签页',
+      'help.reload': '刷新页面',
+      'help.history': '后退 / 前进',
+      'help.paste': '粘贴文本到页面',
+      'help.pageTab': '页面内焦点',
+      'frame.aria': 'Ego Lite 实时浏览器页面。远程页面以图像呈现；需要可访问文本时可让 Agent 使用 egolite snapshot。',
+      'footer.sharedTip.embed': '所有 DSH 会话共享同一个 Ego Lite 页面。可从标签栏切换标签页，或让 Agent 操作。',
+      'embed.note.tip': '原生右键菜单、原生下拉框、文件选择器、下载栏等浏览器原生 UI 仍在 Ego Lite 窗口中；这些操作也可以让 Agent 处理。',
+      'readonly.badge': '只读镜像',
+      'readonly.tooltip': '只读实时镜像。请在对话中让 Agent 操作页面。',
+      'readonly.hint': '只读镜像：请在对话中让 Agent 操作这个页面。',
+      'newtab.hint': '在对话里让 Agent 打开网页，例如：“用 egolite 打开 example.com”。',
+      'mirror.note': '实时镜像 · 操作由 Agent 执行',
+      'url.waiting': '等待页面加载…',
+      'loading.title': '正在打开 Ego Lite…',
+      'loading.body': '由 agent 控制的浏览器页面将显示在这里。',
+      'error.title': 'Ego Lite 未连接',
+      'error.body': '请确认 ego lite 已安装并正在运行，然后重新连接。',
+      'error.retry': '重新连接',
+      'error.detail': '技术详情',
+      'error.reloadFailed': '刷新页面失败',
+      'error.reconnectFailed': '重新连接失败',
+      'frame.alt': 'Ego Lite 实时浏览器页面',
+      'frame.stale': '上次画面 · 正在更新',
+      'tabs.one': '1 个标签页',
+      'tabs.many': '{n} 个标签页',
+      'footer.selected': '页面 {label}',
+      'footer.sharedLabel': '所有会话共享',
+      'footer.sharedTip': '所有 DSH 会话共享同一个 Ego Lite 页面。切换标签页请让 Agent 操作。',
+    };
+
+    function fill(template, values) {
+      return String(template).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? ''));
+    }
+
+    function apiPath(relative) {
+      const clean = String(relative).replace(/^\/+/, '');
+      if (typeof document === 'undefined') return `/${clean}`;
+      try { return new URL(clean, document.baseURI).pathname; } catch { return `/${clean}`; }
+    }
+
+    function messageOf(error) {
+      if (!error) return '';
+      if (typeof error === 'string') return error;
+      return error.message || error.name || String(error);
+    }
+
+    function EgoMark(props) {
+      const size = props.size ?? 24;
+      return h('svg', {
+        width: size, height: size, viewBox: '0 0 36 36', fill: 'none',
+        'aria-hidden': true, focusable: false, className: props.className, style: props.style,
+      },
+      h('rect', { x: 4.5, y: 6.5, width: 27, height: 23, rx: 5.5, fill: '#3367F5' }),
+      h('path', { d: 'M4.5 12.2C4.5 9.06 7.05 6.5 10.2 6.5h15.6c3.15 0 5.7 2.56 5.7 5.7v1.55H4.5V12.2Z', fill: '#2346B8' }),
+      h('circle', { cx: 9.3, cy: 9.9, r: 1.15, fill: '#C9D8FF' }),
+      h('circle', { cx: 13.1, cy: 9.9, r: 1.15, fill: '#C9D8FF' }),
+      h('circle', { cx: 16.9, cy: 9.9, r: 1.15, fill: '#C9D8FF' }),
+      h('rect', { x: 7.7, y: 16.1, width: 20.6, height: 10.4, rx: 2.2, fill: '#F6F9FF' }),
+      h('path', { d: 'M13.5 18.2 23.1 22l-4.3 1.15-1.8 4.05-3.5-8.99Z', fill: '#2346B8' }));
+    }
+
+    function ReloadIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M13.2 6.2A5.4 5.4 0 1 0 13.4 9.4', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+        h('path', { d: 'M13.3 2.9v3.4H9.9', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+    }
+
+    function ReconnectIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M6.5 3.6 4.3 5.8a3.1 3.1 0 0 0 0 4.4l1.1 1.1', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+        h('path', { d: 'M9.5 12.4l2.2-2.2a3.1 3.1 0 0 0 0-4.4L10.6 4.7', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }),
+        h('path', { d: 'M6.1 9.9h3.8', stroke: 'currentColor', strokeWidth: 1.35, strokeLinecap: 'round' }));
+    }
+
+    function KeyboardIcon() {
+      return h('svg', { width: 16, height: 16, viewBox: '0 0 18 18', fill: 'none', 'aria-hidden': true },
+        h('rect', { x: 1.5, y: 4, width: 15, height: 10, rx: 2.5, stroke: 'currentColor', strokeWidth: 1.3 }),
+        h('path', { d: 'M5 7.2h.01M8 7.2h.01M11 7.2h.01M13.3 7.2h.01M5.5 10.5h7', stroke: 'currentColor', strokeWidth: 1.55, strokeLinecap: 'round' }));
+    }
+
+    const CSS = `
+.egolite-root {
+  position: relative; display: flex; flex: 1 1 auto; flex-direction: column; height: 100%; min-height: 0; min-width: 0;
+  color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base);
+  font: var(--dsw-font-xxs-12, 12px/1.4 system-ui, sans-serif);
+  container-type: inline-size;
+}
+.egolite-topbar {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box;
+  height: 38px; padding: 0 6px 0 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
+}
+.egolite-brand { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-weight: 600; color: var(--dsw-alias-label-primary); }
+.egolite-brand-name { white-space: nowrap; }
+.egolite-dot { display: block; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-state-idle-primary); }
+.egolite-dot.is-live { background: var(--dsw-alias-state-success-primary); }
+.egolite-dot.is-error { background: var(--dsw-alias-state-error-primary); }
+.egolite-dot.is-starting { background: var(--dsw-alias-state-warn-primary); }
+.egolite-status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif); }
+.egolite-modes {
+  display: inline-flex; align-items: center; flex: 0 0 auto; height: 28px; padding: 2px; gap: 1px;
+  box-sizing: border-box; background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px;
+}
+.egolite-mode-button {
+  height: 24px; padding: 0 8px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+  white-space: nowrap; cursor: pointer;
+}
+.egolite-mode-button.is-active {
+  color: var(--dsw-alias-bg-base); background: var(--dsw-alias-brand-primary);
+  box-shadow: none;
+}
+.egolite-mode-button:hover:not(.is-active) { color: var(--dsw-alias-label-primary); }
+.egolite-mode-button:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.egolite-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-primary); font-weight: 500; }
+.egolite-topmeta { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+.egolite-quality {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px;
+  border: 0.5px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-1); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+  white-space: nowrap; letter-spacing: 0.02em;
+}
+.egolite-quality.is-hd {
+  color: var(--dsw-alias-brand-primary);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent);
+}
+.egolite-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.egolite-icon-button {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  color: var(--dsw-alias-label-secondary); background: transparent; border: 0;
+  border-radius: var(--dsw-radius-sm, 6px); cursor: pointer;
+}
+.egolite-icon-button:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.egolite-icon-button:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
+.egolite-icon-button:disabled { opacity: 0.55; cursor: default; }
+.egolite-address-row {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 4px; box-sizing: border-box;
+  height: 38px; padding: 0 6px; border-bottom: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); background: var(--dsw-alias-bg-base);
+}
+.egolite-address {
+  display: block; flex: 1 1 auto; min-width: 0; height: 28px; line-height: 27px; box-sizing: border-box;
+  padding: 0 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm, 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-secondary) 24%, transparent);
+  font: var(--dsw-font-xxxs-11, 11px/27px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  user-select: text;
+}
+.egolite-address-input {
+  display: block; flex: 1 1 auto; min-width: 0; height: 28px; line-height: 27px; box-sizing: border-box;
+  padding: 0 9px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+  border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm, 6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dsw-alias-label-secondary) 24%, transparent);
+  font: var(--dsw-font-xxs-12, 12px/1.4 system-ui, sans-serif); outline: none;
+}
+.egolite-address-input::placeholder { color: var(--dsw-alias-label-secondary); }
+.egolite-address-input:focus { outline: 1px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
+.egolite-address-input:disabled { opacity: 0.6; }
+.egolite-body { position: relative; display: flex; flex: 1 1 auto; align-items: center; justify-content: center; min-height: 0; min-width: 0; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
+.egolite-body:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: -2px; }
+.egolite-body.is-embed { touch-action: none; user-select: none; cursor: default; background: var(--dsw-alias-bg-base); }
+.egolite-body.is-embed:focus-within { box-shadow: inset 0 0 0 1.5px var(--dsw-alias-brand-primary); }
+.egolite-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; z-index: 8; overflow: hidden; pointer-events: none; }
+.egolite-progress::after {
+  content: ''; position: absolute; top: 0; left: -35%; width: 35%; height: 100%;
+  background: var(--dsw-alias-brand-primary); border-radius: 999px;
+  animation: egolite-progress-slide 1.1s ease-in-out infinite;
+}
+@keyframes egolite-progress-slide { from { left: -35%; } to { left: 100%; } }
+.egolite-frame {
+  display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+  object-fit: contain; object-position: center top; user-select: none; -webkit-user-drag: none;
+  background: var(--dsw-alias-bg-base);
+  transition: opacity 120ms linear, filter 120ms linear;
+}
+.egolite-body.is-stale .egolite-frame { opacity: 0.42; filter: saturate(0.7); }
+.egolite-overlay {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 24px);
+  padding: 4px 10px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-overlay);
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.13); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+  pointer-events: none; white-space: nowrap;
+}
+.egolite-hint {
+  position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+  box-sizing: border-box; max-width: calc(100% - 24px); padding: 7px 12px;
+  color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-overlay);
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16); font: var(--dsw-font-xxs-12, 12px/1.45 system-ui, sans-serif);
+  text-align: center; pointer-events: none;
+}
+.egolite-firstrun {
+  flex: 0 0 auto; padding: 6px 10px; color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-bg-layer-2); border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-xxs-12, 12px/1.45 system-ui, sans-serif);
+}
+.egolite-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  box-sizing: border-box; width: 100%; max-width: 330px; padding: 24px; text-align: center;
+}
+.egolite-empty-mark { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; background: var(--dsw-alias-bg-layer-2); }
+.egolite-empty-title { margin: 2px 0 0; font: var(--dsw-font-xs-13, 13px/1.4 system-ui, sans-serif); font-weight: 600; color: var(--dsw-alias-label-primary); }
+.egolite-empty-text { margin: 0; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxs-12, 12px/1.5 system-ui, sans-serif); }
+.egolite-error-detail {
+  box-sizing: border-box; width: 100%; max-height: 150px; margin: 2px 0 0; padding: 8px 9px; overflow: auto;
+  color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-sm, 6px);
+  font: var(--dsw-font-xxxs-11, 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; user-select: text;
+}
+.egolite-retry {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; margin-top: 3px;
+  color: var(--dsw-alias-bg-base); background: var(--dsw-alias-brand-primary); border: 0;
+  border-radius: var(--dsw-radius-sm, 6px); font: inherit; font-weight: 500; cursor: pointer;
+}
+.egolite-retry:hover { filter: brightness(1.06); }
+.egolite-retry:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.egolite-retry:disabled { opacity: 0.55; cursor: default; }
+.egolite-spinner { width: 18px; height: 18px; border: 2px solid var(--dsw-alias-border-l2); border-top-color: var(--dsw-alias-brand-primary); border-radius: 50%; animation: egolite-spin 0.8s linear infinite; }
+@keyframes egolite-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .egolite-spinner { animation: none; opacity: 0.85; }
+  .egolite-frame { transition: none; }
+  .egolite-progress::after { animation: none; left: 0; width: 100%; opacity: 0.6; }
+}
+.egolite-footer {
+  display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 8px;
+  height: 27px; padding: 0 10px; border-top: 0.5px solid var(--dsw-alias-border-l2);
+  color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+}
+.egolite-footer-note { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egolite-footer-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsw-alias-label-secondary); cursor: help; }
+.egolite-note-error { flex: 0 0 auto; padding: 5px 10px; color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-bg-layer-2); border-bottom: 0.5px solid var(--dsw-alias-border-l2); overflow-wrap: anywhere; }
+.egolite-tabrow {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 4px; box-sizing: border-box;
+  min-height: 36px; padding: 4px 6px; overflow-x: auto; overflow-y: hidden;
+  background: var(--dsw-alias-bg-base); border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  scrollbar-width: thin;
+}
+.egolite-tabitem { display: inline-flex; align-items: center; flex: 0 0 auto; max-width: 230px; height: 28px; border-radius: 6px; border: 0.5px solid transparent; }
+.egolite-tabitem.is-active { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }
+.egolite-tab-select {
+  display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 26px; padding: 0 5px 0 7px;
+  border: 0; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer;
+  font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+}
+.egolite-tabitem.is-active .egolite-tab-select { color: var(--dsw-alias-label-primary); }
+.egolite-tab-select:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: -1px; border-radius: 5px; }
+.egolite-tab-label { flex: 0 0 auto; color: var(--dsw-alias-label-secondary); }
+.egolite-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.egolite-tab-close {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 24px; height: 24px;
+  padding: 0 0 2px; border: 0; background: transparent; color: var(--dsw-alias-label-secondary);
+  border-radius: 4px; font: 15px/1 system-ui, sans-serif; cursor: pointer;
+}
+.egolite-tab-close:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-1)); }
+.egolite-tab-close:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
+.egolite-tab-add {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 28px; height: 28px; padding: 0 0 2px;
+  border: 0; background: transparent; color: var(--dsw-alias-label-secondary); border-radius: 6px;
+  font: 17px/1 system-ui, sans-serif; cursor: pointer;
+}
+.egolite-tab-add:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.egolite-tab-add:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
+.egolite-key-input {
+  position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; margin: 0;
+  border: 0; opacity: 0; resize: none; pointer-events: none; font-size: 16px;
+}
+.egolite-dialog-backdrop {
+  position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  box-sizing: border-box; padding: 20px; background: rgba(0, 0, 0, 0.34);
+}
+.egolite-dialog {
+  display: flex; flex-direction: column; gap: 9px; box-sizing: border-box; width: min(360px, 100%);
+  max-height: 100%; padding: 14px 14px 12px; overflow: auto; color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-overlay); border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px; box-shadow: 0 10px 34px rgba(0, 0, 0, 0.22);
+  font: var(--dsw-font-xxs-12, 12px/1.5 system-ui, sans-serif);
+}
+.egolite-dialog-title { margin: 0; color: var(--dsw-alias-label-primary); font: var(--dsw-font-xs-13, 13px/1.4 system-ui, sans-serif); font-weight: 600; }
+.egolite-dialog-message { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--dsw-font-xs-13, 13px/1.5 system-ui, sans-serif); font-weight: 500; }
+.egolite-dialog-input {
+  box-sizing: border-box; width: 100%; height: 30px; padding: 0 8px; color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm, 6px); font: inherit; outline: none;
+}
+.egolite-dialog-input:focus { outline: 1px solid var(--dsw-alias-brand-primary); outline-offset: -1px; }
+.egolite-dialog-hint { margin: 0; color: var(--dsw-alias-label-secondary); font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif); }
+.egolite-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+.egolite-dialog-button {
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: var(--dsw-radius-sm, 6px);
+  border: 0.5px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary); font: inherit; cursor: pointer;
+}
+.egolite-dialog-button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.egolite-dialog-button.is-primary { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-bg-base); }
+.egolite-dialog-button.is-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.egolite-dialog-button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.egolite-dialog-button:disabled { opacity: 0.48; cursor: default; }
+.egolite-help-layer { position: absolute; inset: 0; z-index: 40; display: flex; justify-content: flex-end; align-items: flex-start; }
+.egolite-help-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.05); }
+.egolite-help {
+  position: relative; box-sizing: border-box; width: min(328px, calc(100% - 16px)); margin: 46px 8px 0 0;
+  padding: 11px 13px 10px; background: var(--dsw-alias-bg-overlay); border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: 12px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+  font: var(--dsw-font-xxs-12, 12px/1.45 system-ui, sans-serif); color: var(--dsw-alias-label-primary);
+}
+.egolite-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+.egolite-help-title { margin: 0; font: inherit; font-weight: 600; }
+.egolite-help-close {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0 0 2px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--dsw-alias-label-secondary);
+  font: 17px/1 system-ui, sans-serif; cursor: pointer;
+}
+.egolite-help-close:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.egolite-help-close:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.egolite-help-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 0.5px solid var(--dsw-alias-border-l1, var(--dsw-alias-border-l2)); }
+.egolite-help-head + .egolite-help-row { border-top: 0; }
+.egolite-help-label { color: var(--dsw-alias-label-secondary); }
+.egolite-help-key {
+  flex: 0 0 auto; padding: 1px 6px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 5px; white-space: nowrap;
+  font: var(--dsw-font-xxxs-11, 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+}
+.egolite-help-note { margin: 7px 0 0; padding-top: 7px; border-top: 0.5px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.45; }
+@container (max-width: 520px) {
+  .egolite-title { display: none; }
+  .egolite-status { max-width: 110px; }
+  .egolite-quality { display: none; }
+}
+@container (max-width: 390px) {
+  .egolite-status, .egolite-brand-name { display: none; }
+  .egolite-mode-button { padding: 0 6px; }
+}
+`;
+
+    function createLiveClient() {
+      let snapshot = { stream: 'idle', phase: 'idle', streamError: null, error: null, state: null, frame: null, dialog: null };
+      const listeners = new Set();
+      let controller = null;
+      let retryTimer = null;
+      let attempt = 0;
+      let generation = 0;
+      let disposed = false;
+      let inputQueue = [];
+      let inputTimer = null;
+      let inputInFlight = false;
+
+      const emit = (patch) => {
+        snapshot = { ...snapshot, ...patch };
+        for (const listener of [...listeners]) listener();
+      };
+
+      function frameFrom(message) {
+        if (!message || typeof message.data !== 'string') return null;
+        return { seq: message.seq, dataUrl: `data:image/jpeg;base64,${message.data}`, width: message.width, height: message.height, ts: message.ts };
+      }
+
+      function applyMessage(message) {
+        if (!message || typeof message !== 'object') return;
+        if (message.type === 'snapshot') {
+          emit({
+            phase: message.phase || 'idle',
+            error: message.error || null,
+            state: message.state || null,
+            frame: frameFrom(message.frame),
+            dialog: message.dialog || null,
+          });
+          return;
+        }
+        if (message.type === 'status') {
+          emit({
+            phase: message.phase || snapshot.phase,
+            error: message.error || null,
+            ...(message.state !== undefined ? { state: message.state } : {}),
+            ...(message.phase !== 'live' ? { dialog: null } : {}),
+          });
+          return;
+        }
+        if (message.type === 'state') {
+          emit({ state: message.state || null });
+          return;
+        }
+        if (message.type === 'frame') {
+          const frame = frameFrom(message);
+          if (frame) emit({ frame });
+          return;
+        }
+        if (message.type === 'dialog') {
+          emit({ dialog: message.dialog || null });
+          return;
+        }
+      }
+
+      function stop() {
+        generation += 1;
+        if (controller) { try { controller.abort(); } catch { /* ignore */ } controller = null; }
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        if (inputTimer) { clearTimeout(inputTimer); inputTimer = null; }
+        inputQueue = [];
+        inputInFlight = false;
+        attempt = 0;
+        if (!disposed) emit({ stream: 'idle' });
+      }
+
+      function scheduleRetry(delay) {
+        if (disposed || listeners.size === 0 || retryTimer) return;
+        const wait = delay ?? Math.min(5000, 900 * Math.pow(1.7, Math.min(attempt, 4)));
+        attempt += 1;
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          void connect();
+        }, wait);
+      }
+
+      async function connect() {
+        if (disposed || listeners.size === 0) return;
+        if (controller) { try { controller.abort(); } catch { /* ignore */ } controller = null; }
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        const mine = ++generation;
+        const ctrl = new AbortController();
+        controller = ctrl;
+        emit({ stream: attempt > 0 ? 'reconnecting' : 'connecting', streamError: null });
+        let response;
+        try {
+          response = await fetch(apiPath('/dsh-egolite/events'), {
+            signal: ctrl.signal,
+            cache: 'no-store',
+            headers: { accept: 'application/x-ndjson' },
+          });
+        } catch (error) {
+          if (ctrl.signal.aborted || mine !== generation) return;
+          emit({ stream: 'reconnecting', streamError: messageOf(error) });
+          scheduleRetry();
+          return;
+        }
+        if (mine !== generation) return;
+        if (!response.ok || !response.body) {
+          emit({ stream: 'reconnecting', streamError: `HTTP ${response.status}` });
+          scheduleRetry(3000);
+          return;
+        }
+        attempt = 0;
+        emit({ stream: 'open', streamError: null });
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        try {
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            let index;
+            while ((index = buffer.indexOf('\n')) >= 0) {
+              const line = buffer.slice(0, index);
+              buffer = buffer.slice(index + 1);
+              if (!line.trim()) continue;
+              let message;
+              try { message = JSON.parse(line); } catch { continue; }
+              if (mine !== generation) return;
+              applyMessage(message);
+            }
+          }
+        } catch (error) {
+          if (ctrl.signal.aborted || mine !== generation) return;
+          emit({ stream: 'reconnecting', streamError: messageOf(error) });
+        }
+        if (mine !== generation) return;
+        if (controller === ctrl) controller = null;
+        emit({ stream: 'reconnecting' });
+        scheduleRetry();
+      }
+
+      async function postAction(payload) {
+        const response = await fetch(apiPath('/dsh-egolite/action'), {
+          method: 'POST',
+          cache: 'no-store',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        let body = null;
+        try { body = await response.json(); } catch { /* ignore */ }
+        if (!response.ok || body?.ok === false) {
+          throw new Error(body?.error || `Request failed (HTTP ${response.status})`);
+        }
+        return body;
+      }
+
+      async function requestAction(action) { return await postAction({ action }); }
+
+      async function reloadPage() { return await requestAction('reload'); }
+
+      async function command(name, args = {}) {
+        const body = await postAction({ action: 'command', command: name, args });
+        return body?.result;
+      }
+
+      async function flushInput() {
+        inputTimer = null;
+        if (inputInFlight || inputQueue.length === 0 || disposed) return;
+        if (snapshot.stream !== 'open' || snapshot.phase !== 'live') {
+          inputQueue = [];
+          return;
+        }
+        const batch = inputQueue.splice(0, 128);
+        inputInFlight = true;
+        try {
+          await postAction({ action: 'input', events: batch });
+        } catch { /* A dropped input batch must not break the live stream. */ }
+        finally {
+          inputInFlight = false;
+          if (!disposed && inputQueue.length > 0) {
+            inputTimer = setTimeout(flushInput, 0);
+          }
+        }
+      }
+
+      function sendInput(events) {
+        if (disposed || !Array.isArray(events) || events.length === 0) return;
+        if (snapshot.stream !== 'open' || snapshot.phase !== 'live') return;
+        for (const event of events) {
+          if (!event || typeof event !== 'object') continue;
+          // Consecutive mouse moves add no information beyond the latest
+          // pointer position before the next real event.
+          if (event.kind === 'mouseMove') {
+            const last = inputQueue[inputQueue.length - 1];
+            if (last && last.kind === 'mouseMove') {
+              inputQueue[inputQueue.length - 1] = event;
+              continue;
+            }
+          }
+          inputQueue.push(event);
+        }
+        if (inputQueue.length > 400) inputQueue.splice(0, inputQueue.length - 400);
+        if (inputTimer === null && !inputInFlight) {
+          inputTimer = setTimeout(flushInput, 12);
+        }
+      }
+
+      async function reconnect() {
+        attempt = 0;
+        if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+        // Tell the host to rebuild its worker; it also ends this stream.
+        try { await requestAction('reconnect'); } catch { /* the stream reconnect below is the real retry */ }
+        if (disposed || listeners.size === 0) return;
+        // connect() owns the long-lived NDJSON reader and only settles when the
+        // stream ends; start it without awaiting so the button's busy state
+        // clears as soon as the host reports the rebuilt worker is ready.
+        void connect();
+      }
+
+      function subscribe(listener) {
+        listeners.add(listener);
+        if (listeners.size === 1) void connect();
+        return () => {
+          listeners.delete(listener);
+          if (listeners.size === 0) stop();
+        };
+      }
+
+      function getSnapshot() { return snapshot; }
+
+      function dispose() {
+        disposed = true;
+        stop();
+        listeners.clear();
+      }
+
+      return { subscribe, getSnapshot, reloadPage, reconnect, command, sendInput, dispose };
+    }
+
+    function deriveStatus(snap) {
+      if (snap.stream !== 'open') {
+        if (snap.stream === 'idle') return 'idle';
+        return snap.stream === 'connecting' ? 'connecting' : 'reconnecting';
+      }
+      if (snap.phase === 'live') return 'live';
+      if (snap.phase === 'error') return 'error';
+      return 'starting';
+    }
+
+    const MODE_KEY = 'dsh-egolite.mode.v1';
+    function initialMode() {
+      try {
+        return window.localStorage.getItem(MODE_KEY) === 'mirror' ? 'mirror' : 'embed';
+      } catch {
+        return 'embed';
+      }
+    }
+    function persistMode(mode) {
+      try { window.localStorage.setItem(MODE_KEY, mode); } catch { /* view preference only */ }
+    }
+
+    function BackIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M9.7 3.2 4.9 8l4.8 4.8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+    }
+
+    function ForwardIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M6.3 3.2 11.1 8l-4.8 4.8', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+    }
+
+    function GoIcon() {
+      return h('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
+        h('path', { d: 'M3.2 8h8.6M8.2 3.8 12.5 8l-4.3 4.2', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round' }));
+    }
+
+    function eventModifiers(event) {
+      return (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0);
+    }
+
+    function eventButtons(event) {
+      return Number(event.buttons) & 7;
+    }
+
+    function pointerButtonName(button) {
+      if (button === 1) return 'middle';
+      if (button === 2) return 'right';
+      if (button === 3) return 'back';
+      if (button === 4) return 'forward';
+      return 'left';
+    }
+
+    function normalizeAddress(input) {
+      const value = String(input || '').trim();
+      if (!value) return '';
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return value;
+      if (/^localhost(:\d+)?(\/.*)?$/i.test(value) || /^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/.*)?$/.test(value)) {
+        return `http://${value}`;
+      }
+      return `https://${value}`;
+    }
+
+    function tabOrder(a, b) {
+      const left = /^p(\d+)$/.exec(a.label || '');
+      const right = /^p(\d+)$/.exec(b.label || '');
+      if (left && right) return Number(left[1]) - Number(right[1]);
+      return String(a.label || '').localeCompare(String(b.label || ''));
+    }
+
+    function EgoPanel(props) {
+      const { live, translate } = props;
+      const t = props.t || translate || ((key) => en[key] ?? key);
+      const snap = useSyncExternalStore(live.subscribe, live.getSnapshot, live.getSnapshot);
+      const [busy, setBusy] = useState(null);
+      const [actionError, setActionError] = useState(null);
+      const [readonlyHint, setReadonlyHint] = useState(false);
+      const [mode, setMode] = useState(initialMode);
+      const [addressDraft, setAddressDraft] = useState('');
+      const [addressEditing, setAddressEditing] = useState(false);
+      const [dialogInput, setDialogInput] = useState('');
+      const [helpOpen, setHelpOpen] = useState(false);
+      const [framePx, setFramePx] = useState(null);
+      const mountedRef = useRef(true);
+      const hintTimer = useRef(null);
+      const bodyRef = useRef(null);
+      const keyInputRef = useRef(null);
+      const addressInputRef = useRef(null);
+      const dialogInputRef = useRef(null);
+      const dialogAcceptRef = useRef(null);
+      const helpCloseRef = useRef(null);
+      const dragRef = useRef(null);
+      const lastClickRef = useRef(null);
+      const frameRef = useRef(null);
+      const infoRef = useRef(null);
+      const dialogRef = useRef(null);
+      const interactiveRef = useRef(false);
+      const rootRef = useRef(null);
+      const dialogTitleId = useId();
+      const dialogDescId = useId();
+
+      useEffect(() => () => {
+        mountedRef.current = false;
+        if (hintTimer.current) clearTimeout(hintTimer.current);
+      }, []);
+      useEffect(() => {
+        if (!actionError) return undefined;
+        const timer = setTimeout(() => { if (mountedRef.current) setActionError(null); }, 6000);
+        return () => clearTimeout(timer);
+      }, [actionError]);
+
+      const status = deriveStatus(snap);
+      const info = snap.state?.info || null;
+      const tabs = [...(snap.state?.tabs || [])].sort(tabOrder);
+      const title = info?.title || '';
+      const url = info?.url || '';
+      const selected = snap.state?.selected || '';
+      const history = snap.state?.history || { canGoBack: false, canGoForward: false };
+      const dialog = snap.dialog || null;
+      const embed = mode === 'embed';
+      const errorMessage = messageOf(snap.error) || snap.streamError || '';
+      const hasFrame = !!snap.frame?.dataUrl;
+      const streamFailed = !hasFrame && !!snap.streamError && snap.phase !== 'live'
+        && (status === 'connecting' || status === 'reconnecting');
+      const showError = status === 'error' || streamFailed;
+      const isNewTab = status === 'live' && !!url
+        && (/^chrome:\/\/(new-tab-page|newtab)/i.test(url) || url === 'about:blank');
+      const busyNavigation = busy === 'navigate' || busy === 'history' || busy === 'tab';
+      const busyLabel = busy === 'navigate' ? t('loading.navigate')
+        : busy === 'history' ? t('loading.history')
+          : busy === 'tab' ? t('loading.tab') : '';
+      const stageBusy = status !== 'live' || busyNavigation;
+      const addressDirty = addressEditing || addressDraft.trim() !== url;
+      const frameIsHD = !!framePx && framePx.w >= 1600;
+      const qualityLabel = framePx ? `${frameIsHD ? 'HD' : 'SD'} ${framePx.w}×${framePx.h}` : null;
+      const qualityTitle = framePx ? fill(t('quality.tip'), { w: framePx.w, h: framePx.h }) : '';
+
+      frameRef.current = snap.frame;
+      infoRef.current = info;
+      dialogRef.current = dialog;
+      interactiveRef.current = embed && status === 'live' && hasFrame && !dialog && !showError;
+
+      useEffect(() => {
+        persistMode(mode);
+        setReadonlyHint(false);
+        setHelpOpen(false);
+        if (mode === 'mirror') {
+          setAddressEditing(false);
+          try { keyInputRef.current?.blur(); } catch { /* ignore */ }
+        }
+      }, [mode]);
+
+      useEffect(() => {
+        if (!addressEditing) setAddressDraft(url);
+      }, [url, addressEditing]);
+
+      useEffect(() => {
+        if (!helpOpen) return undefined;
+        const timer = setTimeout(() => {
+          try { helpCloseRef.current?.focus(); } catch { /* ignore */ }
+        }, 0);
+        return () => clearTimeout(timer);
+      }, [helpOpen]);
+
+      useEffect(() => {
+        if (!dialog) return undefined;
+        setHelpOpen(false);
+        setDialogInput(dialog.defaultPrompt || '');
+        try {
+          if (document.activeElement === keyInputRef.current) keyInputRef.current.blur();
+        } catch { /* ignore */ }
+        const timer = setTimeout(() => {
+          if (dialog.type === 'prompt' && dialogInputRef.current) dialogInputRef.current.focus();
+          else if (dialogAcceptRef.current) dialogAcceptRef.current.focus();
+        }, 0);
+        return () => clearTimeout(timer);
+      }, [dialog?.type, dialog?.message, dialog?.defaultPrompt]);
+
+      // Map a point from the window (CSS pixels) to the remote page's viewport
+      // coordinates. The image uses object-fit: contain with object-position:
+      // center top, so the rendered picture's origin is the stage's top center.
+      const mapPoint = (clientX, clientY, clamp) => {
+        const frame = frameRef.current;
+        const element = bodyRef.current;
+        const viewInfo = infoRef.current;
+        const fw = Number(frame?.width || viewInfo?.w || 0);
+        const fh = Number(frame?.height || viewInfo?.h || 0);
+        const rect = element?.getBoundingClientRect?.();
+        if (!rect || !Number.isFinite(fw) || fw <= 0 || !Number.isFinite(fh) || fh <= 0 || rect.width <= 0 || rect.height <= 0) return null;
+        const scale = Math.min(rect.width / fw, rect.height / fh);
+        const offX = rect.left + (rect.width - fw * scale) / 2;
+        const offY = rect.top;
+        let x = (clientX - offX) / scale;
+        let y = (clientY - offY) / scale;
+        if (clamp) {
+          x = Math.max(0, Math.min(fw, x));
+          y = Math.max(0, Math.min(fh, y));
+        } else if (x < 0 || y < 0 || x > fw || y > fh) {
+          return null;
+        }
+        return { x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 };
+      };
+
+      useEffect(() => {
+        const element = bodyRef.current;
+        if (!element || mode !== 'embed' || !hasFrame || showError) return undefined;
+        const onWheel = (event) => {
+          if (!interactiveRef.current) return;
+          const point = mapPoint(event.clientX, event.clientY, false);
+          if (!point) return;
+          event.preventDefault();
+          live.sendInput([{
+            kind: 'wheel', x: point.x, y: point.y,
+            deltaX: event.deltaX, deltaY: event.deltaY, modifiers: eventModifiers(event),
+          }]);
+        };
+        element.addEventListener('wheel', onWheel, { passive: false });
+        return () => element.removeEventListener('wheel', onWheel);
+      }, [live, mode, hasFrame, showError]);
+
+      const showReadonlyHint = () => {
+        if (!mountedRef.current) return;
+        setReadonlyHint(true);
+        if (hintTimer.current) clearTimeout(hintTimer.current);
+        hintTimer.current = setTimeout(() => {
+          if (mountedRef.current) setReadonlyHint(false);
+        }, 2800);
+      };
+
+      const changeMode = (next) => {
+        if (next === mode) return;
+        if (next === 'mirror') {
+          setAddressEditing(false);
+          try { keyInputRef.current?.blur(); } catch { /* ignore */ }
+        }
+        setMode(next);
+        setReadonlyHint(false);
+        setActionError(null);
+      };
+
+      const reload = async () => {
+        if (busy) return;
+        setBusy('reload');
+        setActionError(null);
+        try {
+          await live.reloadPage();
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.reloadFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const reconnect = async () => {
+        if (busy) return;
+        setBusy('reconnect');
+        setActionError(null);
+        try {
+          await live.reconnect();
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.reconnectFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const focusAddress = () => {
+        setAddressEditing(true);
+        setAddressDraft(url);
+        setTimeout(() => {
+          try {
+            addressInputRef.current?.focus();
+            addressInputRef.current?.select?.();
+          } catch { /* ignore */ }
+        }, 0);
+      };
+
+      const focusPage = () => {
+        setTimeout(() => {
+          try { keyInputRef.current?.focus({ preventScroll: true }); } catch { /* ignore */ }
+        }, 0);
+      };
+
+      const captureFrameSize = (event) => {
+        const w = event.currentTarget?.naturalWidth || 0;
+        const h = event.currentTarget?.naturalHeight || 0;
+        if (!w || !h) return;
+        setFramePx((previous) => (previous && previous.w === w && previous.h === h ? previous : { w, h }));
+      };
+
+      const closeHelp = () => {
+        setHelpOpen(false);
+        if (embed) focusPage();
+      };
+
+      const submitAddress = async (event) => {
+        if (event) event.preventDefault();
+        if (busy) return;
+        const target = normalizeAddress(addressDraft);
+        if (!target) return;
+        setBusy('navigate');
+        setActionError(null);
+        try {
+          await live.command('navigate', { url: target });
+          if (mountedRef.current) {
+            setAddressEditing(false);
+            try { addressInputRef.current?.blur(); } catch { /* ignore */ }
+            focusPage();
+          }
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.navigateFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const goHistory = async (direction) => {
+        if (busy) return;
+        setBusy('history');
+        setActionError(null);
+        setAddressEditing(false);
+        try {
+          await live.command(direction < 0 ? 'back' : 'forward', {});
+          if (mountedRef.current) focusPage();
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.navigateFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const selectTab = async (label) => {
+        if (busy || label === selected) return;
+        setBusy('tab');
+        setActionError(null);
+        setAddressEditing(false);
+        try {
+          await live.command('select_tab', { label });
+          if (mountedRef.current) focusPage();
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.tabFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const newTab = async () => {
+        if (busy) return;
+        setBusy('tab');
+        setActionError(null);
+        let ok = false;
+        try {
+          await live.command('new_tab', {});
+          ok = true;
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.tabFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+        if (ok && mountedRef.current) {
+          setAddressEditing(true);
+          setAddressDraft('');
+          setTimeout(() => {
+            try { addressInputRef.current?.focus(); } catch { /* ignore */ }
+          }, 50);
+        }
+      };
+
+      const closeTab = async (label) => {
+        if (busy || tabs.length <= 1) return;
+        setBusy('tab');
+        setActionError(null);
+        try {
+          await live.command('close_tab', { label: label || selected });
+          if (mountedRef.current) {
+            setAddressEditing(false);
+            focusPage();
+          }
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.tabFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const answerDialog = async (accept) => {
+        if (busy) return;
+        setBusy('dialog');
+        setActionError(null);
+        let ok = false;
+        try {
+          if (accept) {
+            await live.command('accept_dialog', dialog && dialog.type === 'prompt' ? { promptText: dialogInput } : {});
+          } else {
+            await live.command('dismiss_dialog', {});
+          }
+          ok = true;
+        } catch (error) {
+          if (mountedRef.current) setActionError(`${t('error.dialogFailed')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) setBusy(null);
+        }
+        if (ok && mountedRef.current && embed) focusPage();
+      };
+
+      const onPointerDown = (event) => {
+        if (!interactiveRef.current) return;
+        if (event.pointerType === 'mouse' && event.button > 2) return;
+        const point = mapPoint(event.clientX, event.clientY, false);
+        if (!point) return;
+        event.preventDefault();
+        try { event.currentTarget.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+        try { keyInputRef.current?.focus({ preventScroll: true }); } catch { /* ignore */ }
+        const now = performance.now();
+        const previous = lastClickRef.current;
+        let clickCount = 1;
+        if (previous && now - previous.time < 450
+          && Math.abs(point.x - previous.x) < 6 && Math.abs(point.y - previous.y) < 6
+          && previous.button === event.button) {
+          clickCount = Math.min(3, previous.count + 1);
+        }
+        lastClickRef.current = { time: now, x: point.x, y: point.y, button: event.button, count: clickCount };
+        dragRef.current = { pointerId: event.pointerId, button: event.button, clickCount };
+        live.sendInput([{
+          kind: 'mouseDown', x: point.x, y: point.y,
+          button: pointerButtonName(event.button), buttons: eventButtons(event),
+          clickCount, modifiers: eventModifiers(event),
+        }]);
+      };
+
+      const onPointerMove = (event) => {
+        if (!interactiveRef.current) return;
+        const drag = dragRef.current;
+        if (drag && drag.pointerId !== event.pointerId) return;
+        const point = mapPoint(event.clientX, event.clientY, !!drag);
+        if (!point) return;
+        live.sendInput([{
+          kind: 'mouseMove', x: point.x, y: point.y,
+          buttons: eventButtons(event), modifiers: eventModifiers(event),
+        }]);
+      };
+
+      const finishPointer = (event, cancelled) => {
+        const drag = dragRef.current;
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        dragRef.current = null;
+        try { event.currentTarget.releasePointerCapture?.(event.pointerId); } catch { /* ignore */ }
+        if (!interactiveRef.current) return;
+        const point = mapPoint(event.clientX, event.clientY, true);
+        if (!point) return;
+        event.preventDefault();
+        live.sendInput([{
+          kind: 'mouseUp', x: point.x, y: point.y,
+          button: pointerButtonName(drag.button),
+          buttons: cancelled ? 0 : eventButtons(event),
+          clickCount: drag.clickCount, modifiers: eventModifiers(event),
+        }]);
+      };
+
+      const shortcutOf = (event) => {
+        const key = String(event.key || '').toLowerCase();
+        if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+          if (key === 'l') return 'address';
+          if (key === 't') return 'newTab';
+          if (key === 'w') return 'closeTab';
+          if (key === 'r') return 'reload';
+          if (key === 'v') return 'paste';
+        }
+        if (event.key === 'F5') return 'reload';
+        if (event.altKey && event.key === 'ArrowLeft') return 'back';
+        if (event.altKey && event.key === 'ArrowRight') return 'forward';
+        return null;
+      };
+
+      const runShortcut = (shortcut) => {
+        if (shortcut === 'address') focusAddress();
+        else if (shortcut === 'newTab') void newTab();
+        else if (shortcut === 'closeTab') void closeTab(selected);
+        else if (shortcut === 'reload') void reload();
+        else if (shortcut === 'back') void goHistory(-1);
+        else if (shortcut === 'forward') void goHistory(1);
+      };
+
+      const onKeyDown = (event) => {
+        if (!interactiveRef.current) return;
+        if (event.isComposing || event.keyCode === 229) return;
+        const shortcut = shortcutOf(event);
+        // Ctrl/Cmd+V is deliberately not forwarded as a key: the textarea's
+        // native paste event hands us the clipboard text for insertText.
+        if (shortcut === 'paste') return;
+        if (shortcut) {
+          event.preventDefault();
+          event.stopPropagation();
+          runShortcut(shortcut);
+          return;
+        }
+        const printable = typeof event.key === 'string' && event.key.length === 1
+          && !event.ctrlKey && !event.metaKey && !event.altKey;
+        const text = printable ? event.key
+          : (event.key === 'Enter' && !event.ctrlKey && !event.metaKey ? '\r' : undefined);
+        event.preventDefault();
+        event.stopPropagation();
+        live.sendInput([{
+          kind: 'keyDown', key: event.key, code: event.code, keyCode: event.keyCode,
+          location: event.location, modifiers: eventModifiers(event),
+          text, unmodifiedText: text, autoRepeat: event.repeat,
+        }]);
+      };
+
+      const onKeyUp = (event) => {
+        if (!interactiveRef.current) return;
+        if (event.isComposing || event.keyCode === 229) return;
+        if (shortcutOf(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        live.sendInput([{
+          kind: 'keyUp', key: event.key, code: event.code, keyCode: event.keyCode,
+          location: event.location, modifiers: eventModifiers(event),
+        }]);
+      };
+
+      const onCompositionEnd = (event) => {
+        const text = event.data || '';
+        event.currentTarget.value = '';
+        if (interactiveRef.current && text) live.sendInput([{ kind: 'insertText', text }]);
+      };
+
+      const onPaste = (event) => {
+        if (!interactiveRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const text = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+        if (text) live.sendInput([{ kind: 'insertText', text }]);
+      };
+
+      // Browser shortcuts are panel-scoped: they work while focus is on any
+      // non-text control in the pane (e.g. a tab or the mode switch) too.
+      const onRootKeyDown = (event) => {
+        if (event.defaultPrevented || mode !== 'embed' || dialog || helpOpen) return;
+        const target = event.target;
+        if (target && typeof target.closest === 'function'
+          && (target.closest('.egolite-key-input')
+            || target.closest('.egolite-address-input')
+            || target.closest('.egolite-dialog'))) return;
+        const shortcut = shortcutOf(event);
+        if (!shortcut || shortcut === 'paste') return;
+        event.preventDefault();
+        event.stopPropagation();
+        runShortcut(shortcut);
+      };
+
+      const renderDialog = () => {
+        if (!dialog) return null;
+        const answerable = embed && busy === null;
+        return h('div', { className: 'egolite-dialog-backdrop' },
+          h('div', {
+            className: 'egolite-dialog', role: 'dialog', 'aria-modal': 'true',
+            'aria-labelledby': dialogTitleId,
+            'aria-describedby': dialogDescId,
+            onKeyDown: (event) => {
+              if (event.key === 'Tab') {
+                const focusables = Array.from(event.currentTarget.querySelectorAll(
+                  'button:not(:disabled), input:not(:disabled), [tabindex]:not([tabindex="-1"])',
+                ));
+                if (focusables.length > 0) {
+                  const first = focusables[0];
+                  const last = focusables[focusables.length - 1];
+                  const active = document.activeElement;
+                  if (event.shiftKey && (active === first || !event.currentTarget.contains(active))) {
+                    event.preventDefault();
+                    last.focus();
+                    return;
+                  }
+                  if (!event.shiftKey && active === last) {
+                    event.preventDefault();
+                    first.focus();
+                    return;
+                  }
+                }
+              }
+              if (event.defaultPrevented) return;
+              if (event.key === 'Escape' && answerable) {
+                event.preventDefault();
+                void answerDialog(false);
+              }
+            },
+          },
+            h('h2', { className: 'egolite-dialog-title', id: dialogTitleId }, t('dialog.title')),
+            h('p', { className: 'egolite-dialog-message', id: dialogDescId }, dialog.message || t('dialog.aria')),
+            dialog.type === 'prompt' ? h('input', {
+              ref: dialogInputRef,
+              className: 'egolite-dialog-input',
+              value: dialogInput,
+              disabled: busy !== null || !embed,
+              'aria-label': t('dialog.aria'),
+              onChange: (event) => setDialogInput(event.currentTarget.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  if (answerable) void answerDialog(true);
+                } else if (event.key === 'Escape') {
+                  event.preventDefault();
+                  if (answerable) void answerDialog(false);
+                }
+              },
+            }) : null,
+            !embed ? h('p', { className: 'egolite-dialog-hint' }, t('dialog.blocked')) : null,
+            h('div', { className: 'egolite-dialog-actions' },
+              dialog.type !== 'alert' ? h('button', {
+                type: 'button', className: 'egolite-dialog-button', disabled: !answerable,
+                onClick: () => { void answerDialog(false); },
+              }, t('dialog.cancel')) : null,
+              h('button', {
+                ref: dialogAcceptRef, type: 'button', className: 'egolite-dialog-button is-primary',
+                disabled: !answerable, onClick: () => { void answerDialog(true); },
+              }, t('dialog.accept')))));
+      };
+
+      const statusTone = status === 'live' ? 'is-live' : status === 'error' ? 'is-error' : 'is-starting';
+      const statusLabel = t(`status.${status}`);
+      const titleText = title || t('tabTitle');
+      const tabMeta = selected ? fill(t('footer.selected'), { label: selected }) : '';
+      const tabCount = tabs.length
+        ? (tabs.length === 1 ? t('tabs.one') : fill(t('tabs.many'), { n: tabs.length }))
+        : '';
+      const metaText = [t('footer.sharedLabel'), tabMeta, tabCount].filter(Boolean).join(' · ');
+
+      let body;
+      if (showError) {
+        body = h('div', { className: 'egolite-empty', role: 'alert' },
+          h('div', { className: 'egolite-empty-mark' }, h(EgoMark, { size: 24 })),
+          h('p', { className: 'egolite-empty-title' }, t('error.title')),
+          h('p', { className: 'egolite-empty-text' }, t('error.body')),
+          errorMessage ? h('details', { style: { width: '100%' } },
+            h('summary', { style: { cursor: 'pointer', color: 'var(--dsw-alias-label-secondary)', fontSize: '11px', textAlign: 'left' } }, t('error.detail')),
+            h('pre', { className: 'egolite-error-detail' }, errorMessage)) : null,
+          h('button', { type: 'button', className: 'egolite-retry', disabled: busy !== null, onClick: reconnect },
+            h(ReconnectIcon), busy === 'reconnect' ? t('status.reconnecting') : t('error.retry')));
+      } else if (hasFrame) {
+        if (embed) {
+          body = h('div', {
+            ref: bodyRef,
+            className: `egolite-body is-embed${status !== 'live' ? ' is-stale' : ''}`,
+            role: 'group',
+            'aria-label': t('frame.aria'),
+            'aria-busy': stageBusy,
+            onPointerDown,
+            onPointerMove,
+            onPointerUp: (event) => finishPointer(event, false),
+            onPointerCancel: (event) => finishPointer(event, true),
+            onContextMenu: (event) => { if (interactiveRef.current) event.preventDefault(); },
+            onDragStart: (event) => event.preventDefault(),
+          },
+            busyNavigation ? h('div', { className: 'egolite-progress', 'aria-hidden': true }) : null,
+            h('img', {
+              className: 'egolite-frame', src: snap.frame.dataUrl, alt: t('frame.alt'),
+              onLoad: captureFrameSize,
+              draggable: false, onDragStart: (event) => event.preventDefault(),
+            }),
+            h('textarea', {
+              ref: keyInputRef, className: 'egolite-key-input', tabIndex: 0,
+              'aria-label': t('keyboard.label'), autoComplete: 'off', autoCorrect: 'off',
+              autoCapitalize: 'off', spellCheck: false,
+              onKeyDown, onKeyUp, onCompositionEnd, onPaste,
+            }),
+            stageBusy ? h('div', { className: 'egolite-overlay', role: 'status' },
+              h('span', { className: 'egolite-spinner', style: { width: '11px', height: '11px', borderWidth: '1.5px' } }),
+              status !== 'live' ? t('frame.stale') : busyLabel) : null,
+            renderDialog());
+        } else {
+          body = h('div', {
+            className: `egolite-body${status !== 'live' ? ' is-stale' : ''}`,
+            tabIndex: 0,
+            role: 'group',
+            'aria-label': t('readonly.tooltip'),
+            'aria-busy': stageBusy,
+            onClick: showReadonlyHint,
+            onFocus: showReadonlyHint,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                showReadonlyHint();
+              }
+            },
+          },
+            h('img', {
+              className: 'egolite-frame', src: snap.frame.dataUrl, alt: t('frame.alt'),
+              onLoad: captureFrameSize,
+              draggable: false, onDragStart: (event) => event.preventDefault(),
+            }),
+            status !== 'live' ? h('div', { className: 'egolite-overlay', role: 'status' },
+              h('span', { className: 'egolite-spinner', style: { width: '11px', height: '11px', borderWidth: '1.5px' } }),
+              t('frame.stale')) : null,
+            readonlyHint ? h('div', { className: 'egolite-hint', role: 'status' }, t('readonly.hint')) : null,
+            renderDialog());
+        }
+      } else {
+        body = h('div', { className: 'egolite-body', 'aria-busy': stageBusy },
+          h('div', { className: 'egolite-empty' },
+            h('div', { className: 'egolite-empty-mark' }, h(EgoMark, { size: 24 })),
+            h('div', { className: 'egolite-spinner', 'aria-hidden': true }),
+            h('p', { className: 'egolite-empty-title' }, t('loading.title')),
+            h('p', { className: 'egolite-empty-text' }, t('loading.body'))),
+          renderDialog());
+      }
+
+      return h('div', { ref: rootRef, className: 'egolite-root', onKeyDown: onRootKeyDown },
+        h('style', null, CSS),
+        h('div', { className: 'egolite-topbar' },
+          h('span', { className: 'egolite-brand' },
+            h(EgoMark, { size: 16 }),
+            h('span', { className: 'egolite-brand-name' }, t('tabTitle'))),
+          h('span', { className: `egolite-dot ${statusTone}`, 'aria-hidden': true }),
+          h('span', { className: 'egolite-status', role: 'status', 'aria-live': 'polite' }, statusLabel),
+          h('div', { className: 'egolite-modes', role: 'group', 'aria-label': t('mode.aria') },
+            h('button', {
+              type: 'button', className: `egolite-mode-button${embed ? ' is-active' : ''}`,
+              'aria-pressed': embed, title: t('mode.embed.tip'), onClick: () => changeMode('embed'),
+            }, t('mode.embed')),
+            h('button', {
+              type: 'button', className: `egolite-mode-button${!embed ? ' is-active' : ''}`,
+              'aria-pressed': !embed, title: t('mode.mirror.tip'), onClick: () => changeMode('mirror'),
+            }, t('mode.mirror'))),
+          h('span', { className: 'egolite-title', title: titleText }, titleText),
+          h('div', { className: 'egolite-topmeta' },
+            qualityLabel ? h('span', {
+              className: `egolite-quality${frameIsHD ? ' is-hd' : ''}`,
+              title: qualityTitle,
+            }, qualityLabel) : null,
+            embed ? h('button', {
+              type: 'button', className: 'egolite-icon-button',
+              title: t('help.button'), 'aria-label': t('help.button'), 'aria-expanded': helpOpen,
+              onClick: () => setHelpOpen((open) => !open),
+            }, h(KeyboardIcon)) : null),
+          h('div', { className: 'egolite-actions' },
+            h('button', {
+              type: 'button', className: 'egolite-icon-button', title: t('action.reload'), 'aria-label': t('action.reload'),
+              disabled: busy !== null || status !== 'live', onClick: reload,
+            }, busy === 'reload'
+              ? h('span', { className: 'egolite-spinner', style: { width: '12px', height: '12px', borderWidth: '1.5px' } })
+              : h(ReloadIcon)),
+            h('button', {
+              type: 'button', className: 'egolite-icon-button', title: t('action.reconnect'), 'aria-label': t('action.reconnect'),
+              disabled: busy !== null, onClick: reconnect,
+            }, busy === 'reconnect'
+              ? h('span', { className: 'egolite-spinner', style: { width: '12px', height: '12px', borderWidth: '1.5px' } })
+              : h(ReconnectIcon)))),
+        embed
+          ? h('form', { className: 'egolite-address-row', onSubmit: submitAddress },
+              h('button', {
+                type: 'button', className: 'egolite-icon-button', title: t('nav.back'), 'aria-label': t('nav.back'),
+                disabled: busy !== null || !history.canGoBack, onClick: () => { void goHistory(-1); },
+              }, h(BackIcon)),
+              h('button', {
+                type: 'button', className: 'egolite-icon-button', title: t('nav.forward'), 'aria-label': t('nav.forward'),
+                disabled: busy !== null || !history.canGoForward, onClick: () => { void goHistory(1); },
+              }, h(ForwardIcon)),
+              h('input', {
+                ref: addressInputRef, className: 'egolite-address-input',
+                value: addressDraft,
+                placeholder: url || t('address.placeholder'),
+                'aria-label': t('address.label'),
+                title: t('shortcuts.tip'),
+                spellCheck: false, autoComplete: 'off',
+                disabled: busy === 'navigate' || busy === 'history' || busy === 'tab' || busy === 'dialog',
+                onChange: (event) => setAddressDraft(event.currentTarget.value),
+                onFocus: (event) => {
+                  setAddressEditing(true);
+                  setAddressDraft(url);
+                  try { event.currentTarget.select(); } catch { /* ignore */ }
+                },
+                onBlur: (event) => {
+                  const form = event.currentTarget.form;
+                  if (form && event.relatedTarget && form.contains(event.relatedTarget)) return;
+                  setAddressEditing(false);
+                },
+                onKeyDown: (event) => {
+                  const shortcut = shortcutOf(event);
+                  if (shortcut && shortcut !== 'paste') {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    runShortcut(shortcut);
+                    return;
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setAddressEditing(false);
+                    setAddressDraft(url);
+                    event.currentTarget.blur();
+                  }
+                },
+              }),
+              addressDirty ? h('button', {
+                type: 'submit', className: 'egolite-icon-button', title: t('address.go'), 'aria-label': t('address.go'),
+                disabled: busy !== null || !addressDraft.trim(),
+              }, h(GoIcon)) : null)
+          : h('div', { className: 'egolite-address-row' },
+              h('span', { className: 'egolite-address', title: url || t('url.waiting') }, url || t('url.waiting'))),
+        embed ? h('div', { className: 'egolite-tabrow', role: 'group', 'aria-label': t('tabs.aria') },
+          tabs.map((tab) => {
+            const active = tab.label === selected;
+            const tabLabel = tab.title || tab.url || t('tab.untitled');
+            return h('div', { key: tab.label, className: `egolite-tabitem${active ? ' is-active' : ''}` },
+              h('button', {
+                type: 'button', 'aria-current': active ? 'page' : undefined, className: 'egolite-tab-select',
+                title: tab.url || tab.title || tab.label, disabled: busy !== null,
+                onClick: () => { void selectTab(tab.label); },
+              },
+                h('span', { className: 'egolite-tab-label' }, tab.label),
+                h('span', { className: 'egolite-tab-title' }, tabLabel)),
+              tabs.length > 1 ? h('button', {
+                type: 'button', className: 'egolite-tab-close', title: t('tab.close'),
+                'aria-label': fill(t('tab.closeAria'), { title: tabLabel }), disabled: busy !== null,
+                onClick: () => { void closeTab(tab.label); },
+              }, '×') : null);
+          }),
+          h('button', {
+            type: 'button', className: 'egolite-tab-add', title: t('tab.new'), 'aria-label': t('tab.new'),
+            disabled: busy !== null, onClick: () => { void newTab(); },
+          }, '+')) : null,
+        actionError ? h('div', { className: 'egolite-note-error', role: 'alert' }, actionError) : null,
+        isNewTab ? h('div', { className: 'egolite-firstrun', role: 'note' },
+          embed ? t('newtab.hint.embed') : t('newtab.hint')) : null,
+        body,
+        helpOpen ? h('div', {
+          className: 'egolite-help-layer',
+          onKeyDown: (event) => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              closeHelp();
+            }
+          },
+        },
+          h('div', { className: 'egolite-help-backdrop', onClick: closeHelp, 'aria-hidden': true }),
+          h('div', { className: 'egolite-help', role: 'dialog', 'aria-modal': 'false', 'aria-label': t('help.title') },
+            h('div', { className: 'egolite-help-head' },
+              h('h2', { className: 'egolite-help-title' }, t('help.title')),
+              h('button', {
+                ref: helpCloseRef, type: 'button', className: 'egolite-help-close',
+                title: t('help.close'), 'aria-label': t('help.close'), onClick: closeHelp,
+              }, '×')),
+            [
+              ['address', 'Ctrl / Cmd + L'],
+              ['newTab', 'Ctrl / Cmd + T'],
+              ['closeTab', 'Ctrl / Cmd + W'],
+              ['reload', 'Ctrl / Cmd + R · F5'],
+              ['history', 'Alt + ← / →'],
+              ['paste', 'Ctrl / Cmd + V'],
+              ['pageTab', 'Tab'],
+            ].map(([key, keys]) => h('div', { key, className: 'egolite-help-row' },
+              h('span', { className: 'egolite-help-label' }, t(`help.${key}`)),
+              h('span', { className: 'egolite-help-key' }, keys))),
+            h('p', { className: 'egolite-help-note' }, t('help.note')))) : null,
+        h('div', { className: 'egolite-footer' },
+          h('span', { className: 'egolite-footer-note', title: embed ? t('embed.note.tip') : t('mirror.note') }, embed ? t('embed.note') : t('mirror.note')),
+          h('span', { className: 'egolite-footer-meta', title: embed ? t('footer.sharedTip.embed') : t('footer.sharedTip') }, metaText)));
+    }
+
+    function EgoTitle(props) {
+      const t = props.t || props.translate || ((key) => en[key] ?? key);
+      return h(React.Fragment, null,
+        h(EgoMark, { size: 14, style: { display: 'inline-block', verticalAlign: '-3px', marginRight: '5px' } }),
+        t('tabTitle'));
+    }
+
+    return {
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
+      apply(ctx) {
+        const t = ctx.locale.bind(NAMESPACE);
+        const live = createLiveClient();
+
+        ctx.effect(() => ctx.locale.register(NAMESPACE, { en, zh }), 'egolite: locale');
+
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: TAB_ID,
+          kind: KIND,
+          priority: 'extension',
+          title: () => t('tabTitle'),
+          guide: [{
+            id: 'open',
+            order: 36,
+            title: () => t('guide.title'),
+            description: () => t('guide.description'),
+            icon: EgoMark,
+          }],
+        }), 'egolite: tab type');
+
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab', key: TAB_ID, locale: NAMESPACE,
+          inject: () => ({ live, translate: t }),
+        }, EgoPanel)), 'egolite: tab body');
+
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab.title', key: TAB_ID, locale: NAMESPACE,
+          inject: () => ({ translate: t }),
+        }, EgoTitle)), 'egolite: tab title');
+
+        // Auto-open the Ego Lite page once per Session in this browser window.
+        // Re-opening on a fresh page load is intentional: the split is the
+        // plugin's main surface. Closing the tab afterwards is respected.
+        ctx.effect(() => {
+          let cancelled = false;
+          const seen = new Set();
+          const failures = new Map();
+          const timers = new Set();
+          const attempt = () => {
+            if (cancelled) return;
+            let sessionId;
+            try { sessionId = ctx.sidebarRight.mounted.getSnapshot(); } catch { return; }
+            if (sessionId === undefined || sessionId === null || seen.has(sessionId)) return;
+            if ((failures.get(sessionId) || 0) >= 24) return;
+            try {
+              ctx.sidebarRight.openTab(KIND);
+              seen.add(sessionId);
+              failures.delete(sessionId);
+            } catch (error) {
+              failures.set(sessionId, (failures.get(sessionId) || 0) + 1);
+              const timer = setTimeout(() => { timers.delete(timer); attempt(); }, 250);
+              timers.add(timer);
+            }
+          };
+          let unsubscribe = () => {};
+          try { unsubscribe = ctx.sidebarRight.mounted.subscribe(attempt); } catch { /* handled by delayed attempt below */ }
+          attempt();
+          const later = [setTimeout(attempt, 500), setTimeout(attempt, 1200), setTimeout(attempt, 2500)];
+          return () => {
+            cancelled = true;
+            try { unsubscribe(); } catch { /* ignore */ }
+            for (const timer of timers) clearTimeout(timer);
+            for (const timer of later) clearTimeout(timer);
+          };
+        }, 'egolite: auto-open');
+
+        ctx.effect(() => () => live.dispose(), 'egolite: live client');
+      },
+    };
+  },
+});

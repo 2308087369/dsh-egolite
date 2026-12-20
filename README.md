@@ -1,0 +1,185 @@
+# dsh-egolite
+
+**把真实的 ego(lite) 浏览器，嵌进 DeepSeek Harness 的右侧边栏。**  
+左边和 Agent 聊天，右边看它亲自上网；同一块画面里，你也可以直接点击、输入、切标签页。
+
+![DSH 右侧边栏中的 ego(lite)：左侧是 DSH 对话，右侧是可交互的真实页面](docs/screenshots/hero.jpg)
+
+> An independent, unofficial DSH plugin that brings your locally installed **ego(lite)** browser into DeepSeek Harness's right sidebar — real page, real input, plus the `egolite` agent tool.  
+> Not affiliated with or endorsed by Citro Labs. ego(lite) itself is a separate product; this repository does not bundle its browser application.
+
+**本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-3355cc)](https://github.com/deepseek-ai) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
+
+---
+
+## 先回答两个问题
+
+### “不是原生嵌入 egolite 吗，为什么之前清晰度低？”
+
+**它不是把 Ego Lite 的 Chromium 子窗口塞进 DSH。** DSH 桌面端里是一个 Web UI，ego(lite) 是独立的 Chromium 进程；插件把**真实的 ego(lite) 页面**通过 `ego-browser` 的 `page.cdp()` 接进侧栏：
+
+- 画面：CDP `Page.startScreencast` 的 JPEG 帧流；
+- 输入：`Input.dispatchMouseEvent` / `Input.dispatchKeyEvent` / `Input.insertText` 回送给同一个页面；
+- 标签页、地址栏、后退/前进、页面弹窗：走同一个 Ego 任务空间与 CDP 页面会话。
+
+所以看到的是**真页面、真登录态、真操作**，不是重绘的假网页或定时截图；但它是「高保真远程视图」，不是原生子窗口。
+
+之前糊的原因很具体：帧设置还是旧的 `frameMaxWidth: 1200`、`frameQuality: 72`。Ego 窗口现在是 1707×802 CSS 像素、1.5× DPR，原生帧可达 **2561×1203**；旧配置先把它压成 **1200×564**，DSH 再把它拉伸到约 1700 px 的宽侧栏里，自然发虚。
+
+现在默认 `frameMaxWidth: 3200`、`frameMaxHeight: 2000`、`frameQuality: 92`，直接拿到原生设备像素的帧，并显示真实帧尺寸徽标（`HD 2561×1203`）。同一页面、同一窗口、同一裁剪坐标的前后对比：
+
+![修复前 1200×564 q72 与修复后 2561×1203 q92 的清晰度对比](docs/screenshots/clarity-before-after.jpg)
+
+- 之前：1200×564 · JPEG q72 → 被拉伸约 1.4×
+- 现在：2561×1203 · JPEG q92 → 在 ~1700 px 侧栏中略缩小显示
+- 如果机器较弱，仍可在配置中降低 `frameQuality` / `frameMaxWidth`；画面帧率默认约 10 fps，适合网页操作，不是 60 fps 屏录。
+
+### “这是官方 ego(lite) 插件吗？”
+
+不是。本仓库是**独立第三方、非官方**的 DSH 插件，与 Citro Labs 无隶属或背书关系；官方的 DSH 指南介绍的是加载 `/ego-browser` Skill 的用法，不是这个右侧栏插件。详见下面的[「关于 ego(lite)」](#关于-egolite)。
+
+---
+
+## 两种模式
+
+| 嵌入模式（默认） | 只读镜像 |
+| --- | --- |
+| ![嵌入模式](docs/screenshots/hero-rightbar.jpg) | ![只读镜像模式](docs/screenshots/mirror.jpg) |
+| 直接在页面里点击、拖拽、滚轮、打字、按浏览器快捷键；地址栏、前进后退、标签页都在。 | 只显示实时画面，不接收鼠标键盘；页面交给 Agent 控制，点画面会提示只读。 |
+
+顶栏的 `嵌入模式` / `只读镜像` 一键切换（记住选择）。两种模式共享同一个 Ego 任务空间、当前页面和 `egolite` 工具。
+
+### 嵌入模式
+
+- **直接交互**：点击/双击、拖拽选择、滚轮、右键事件、键盘输入、Enter/Backspace、Tab、方向键和组合输入（输入法）都会发到真实页面。
+- **浏览器工具栏**：可编辑地址栏（输入 `example.com` 回车即可）、后退/前进、标签页切换 / `+` 新建 / `×` 关闭（最后一个保留）。页面里 `target="_blank"` 链接或 `window.open` 打开的新标签会自动切过去。
+- **页面弹窗**：`alert` / `confirm` / `prompt` 在侧栏里变成可操作的模态框；prompt 可以输入文本，标题/消息/焦点循环和焦点恢复都做了。弹窗期间地址栏和标题会保留最后有效值，不再闪空。
+- **键盘快捷键**（焦点在 Ego Lite 面板内时生效）：
+
+| 快捷键 | 动作 |
+| --- | --- |
+| `Ctrl / Cmd + L` | 聚焦并全选地址栏 |
+| `Ctrl / Cmd + T` | 新建标签页 |
+| `Ctrl / Cmd + W` | 关闭当前标签页 |
+| `Ctrl / Cmd + R` / `F5` | 刷新页面 |
+| `Alt + ← / →` | 后退 / 前进 |
+| `Ctrl / Cmd + V` | 把文本粘贴进页面（`insertText`） |
+| `Tab` | 页面内焦点移动 |
+
+- **可发现性**：顶栏的键盘按钮打开快捷键浮层；地址栏悬停也有快捷键提示。加载/切换标签/历史导航时，页面顶部有进度条 + 居中状态胶囊，`aria-busy` 同步。
+- **焦点**: 地址提交、成功后切标签、后退/前进、关对话框后，焦点会回到嵌入页面的输入代理，不用再点一次页面。
+
+![快捷键浮层](docs/screenshots/help.jpg)
+
+![侧栏内的页面对话框](docs/screenshots/dialog.jpg)
+
+### 只读镜像
+
+- 顶栏 `只读镜像` 高亮；地址只显示，标签栏隐藏。
+- 点击/聚焦画面提示 “只读镜像：请在对话中让 Agent 操作这个页面”，鼠标键盘不会传给 Ego。
+- Agent 仍可用 `egolite` 操作同一页面；`alert` / `confirm` / `prompt` 仍会在面板中显示，切到嵌入模式或让 Agent 处理。
+
+### Agent 工具：`egolite`
+
+插件同时注册 `egolite` 工具，操作的就是你右侧看到的那个 Ego 页面，不存在“Agent 的页面”和“你的页面”两份：
+
+`navigate` · `snapshot` · `click` · `fill` · `select` · `press` · `type` · `hover` · `scroll` · `evaluate` · `wait_for` · `screenshot` · `tabs` / `new_tab` / `select_tab` / `close_tab` · `back` / `forward` / `reload` · `accept_dialog` / `dismiss_dialog` · `get_info`
+
+- `snapshot` 读取可访问性树和 `ref`；`click` / `fill` 支持 ref、文本/角色、CSS 定位。
+- 弹窗打开时 `get_info` 会报告类型与文本；`accept_dialog`（prompt 可带 `promptText`）或 `dismiss_dialog` 继续。
+- 工具调用与 UI 操作共享同一个 Ego 页面；切换标签、导航、弹窗状态会实时同步。
+
+## 安装
+
+**前置条件**
+
+1. 安装并启动 [ego(lite)](https://lite.ego.app/)（Windows 或 macOS；Windows 在官方创作者说明中标为 beta）。本插件在 **Windows + ego-browser 0.6.5.39 + DSH 0.3.0-rc.4** 上验证；**macOS 未验证**。
+2. 确认 `ego-browser` CLI 可用。Windows 典型路径是 `C:\Users\<你>\.local\share\ego\active_version_dir\ego-browser.exe`；插件也会读 `EGO_BROWSER_PATH` 环境变量。
+3. DSH 版本需满足 `^0.3.0-rc.4`（见 `package.json` 的 `engines.dsh`）。
+
+**安装插件**
+
+1. 从本仓库或 Releases 下载源码，把 `dsh-egolite` 目录放到磁盘上的任意位置（路径不要带会被误解析的字符）。
+2. 在 DSH 的 **插件 / Plugins** 页使用 **添加插件 / Add plugin**，选择 `dsh-egolite` 目录；如果使用 Agent 的 `plugin_manager` 工具，则是 `install_bundle`、`target` 传该目录的绝对路径。本仓库本身就是 DSH bundle（`dsh.bundle.patch` + `dsh.client`）。
+3. 安装后插件会启用，并在右侧边栏自动打开 **Ego Lite** 标签。若没弹出，可在右侧边栏的引导页或 `+` 里选 **Ego Lite 浏览器**。
+4. 第一次连接需要几秒启动 `ego-browser nodejs`；状态变绿即 `已连接 · Agent 可控`。如果 Ego Lite 没运行或找不到 CLI，面板会显示错误、详情和「重新连接」。
+
+> 本仓库的包名是本地 bundle 名 `@local/dsh-egolite`。它不通过 npm 分发；以 GitHub 源码 / Release 目录安装。  
+> 已安装后更新：替换目录里的文件，然后在 DSH 里重载插件（或让 `plugin_manager` 关闭/启用 `egolite-browser` 行）。Ego 里的任务空间和页面会保留。
+
+## 配置
+
+在 `cordis.patch.yml` 的 `egolite-browser` 行修改 `config`（或通过 DSH 的插件配置覆盖）：
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `taskSpaceName` | `DSH Ego Lite` | Ego Lite 任务空间名。所有 DSH 会话共享它和当前页；请不要与用户已有的空间重名。 |
+| `autoStart` | `true` | 加载插件就启动桥接并接上任务空间。 |
+| `frameQuality` | `92` | JPEG 质量，30–95。清晰度/带宽的第一旋钮。 |
+| `frameMaxWidth` / `frameMaxHeight` | `3200` / `2000` | CDP 帧最大尺寸，320–3840 / 240–2160。实际输出取 Ego 页面原生设备像素与上限的较小值；当前窗口为 2561×1203。 |
+| `frameIntervalMs` | `90` | 帧最小间隔（毫秒），50–1000；默认约 10–11 fps。 |
+
+注意：这些数字是**设备像素**（当前 Ego 窗口 1.5× DPR）；改小会降低清晰度，但也能减轻 CPU / 本机回环流压力。清晰度问题排查时先看顶栏的 `HD/SD 宽×高` 徽标。
+
+## 关于 ego(lite)
+
+这一节帮助我们说清楚“嵌的到底是谁”：
+
+- **ego(lite) 是什么**：Citro Labs 出品的完整 Chromium 浏览器，面向**人和 AI Agent 共用**。Agent 可以在自己的 **Space** 里查资料、填表、采样、测 Web 应用；人可以在同一浏览器里查看、停下来、接手。Space 不是新窗口、独立 Profile 或 headless。所有 Space 在同一 Ego Lite 浏览器里运行，Agent 可用你在此浏览器里已有的**已登录状态**（不是绕过登录，页面内容会交给所选的模型）。
+- **ego-browser 是什么**：驱动 ego(lite) 的 CLI/Skill。Agent 写一段 Node.js 脚本，通过 **TaskSpace / Page** API 操作标签页；需要时可用 `page.cdp()` 调 CDP（不是 Playwright 替代）。本插件的 bridge 就是 `ego-browser nodejs` 的一个长期工作进程。
+- **官方定位与平台**：官网当前主文案是“让 AI Agent 执行网页自动化最快的浏览器”（厂商口径）；macOS + Windows，Linux 在路线图上（Windows 被官方创作者说明标为 beta）；个人可免费下载，模型/Agent 费用自理，企业版定制。
+- **许可边界（重要）**：[citrolabs/ego-lite](https://github.com/citrolabs/ego-lite) 的**仓库内容**是 MIT（Copyright (c) 2026 CitroLabs）；**ego(lite) 浏览器应用是单独的免费下载产品，不是开源浏览器**，本仓库不打包、不分发它。本插件自己的代码是 MIT（见 [LICENSE](LICENSE)）。
+- **官方 DSH 用法**：[lite.ego.app/document/zh/docs/deepseek-harness](https://lite.ego.app/document/zh/docs/deepseek-harness) 介绍的是 DSH 里的 `/ego-browser` Skill；本侧栏插件是另一个独立项目，非官方，也不代表 Citro Labs。想用官方 Skill 路径可以直接看那页。
+
+官方链接：[官网](https://lite.ego.app/) · [产品介绍](https://lite.ego.app/document/zh/docs/product-introduce) · [ego-browser 文档](https://lite.ego.app/document/zh/docs/ego-browser) · [GitHub](https://github.com/citrolabs/ego-lite) · [更新日志](https://lite.ego.app/changelog)
+
+## 实现与架构
+
+```text
+DSH Desktop / Web UI
+   └─ Ego Lite 侧栏（React；模式、地址栏、标签、对话框、键盘/鼠标输入）
+          │  SSE /dsh-egolite/events      POST /dsh-egolite/action
+          ▼
+DSH Host 插件 index.js
+   ├─ egolite 工具（snapshot/click/…）
+   └─ EgoBridge（127.0.0.1 随机端口 + 随机 token，NDJSON）
+          ▼
+ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页）
+          ├─ Page.startScreencast → JPEG 帧
+          ├─ Input.dispatchMouseEvent / dispatchKeyEvent / insertText
+          ├─ Page.getNavigationHistory / Page.javascriptDialogOpening
+          └─ Page / TaskSpace API（tabs、navigate、…）
+```
+
+- 工作进程由 `ego-browser nodejs -e` 启动；因为 ego-browser 运行脚本期间不会转发该进程的 stdout/stdin，所以走本机回环 TCP，而不是管道。token 只在进程启动参数里，不接受公网访问。
+- 画面帧尺寸取 CDP 的 `metadata.deviceWidth/Height`（CSS px）做坐标映射；输入坐标用 `object-fit: contain` 的布局换算到页面 CSS 像素。帧本身可以是设备像素（更大），映射仍按 CSS px，所以显示与点击都准。
+- 输入在客户端按 12 ms 合批并合并连续 `mouseMove`；快捷键在面板 scope 处理（地址栏、键盘代理、标签/模式按钮都会走统一入口）。
+- 插件停用会结束桥接并释放连接；Ego 里的任务空间 / 标签页保留，重新启用后可继续。重连会保留任务空间并替换工作进程，不切页面。
+
+## 已知限制与数据边界
+
+- **不是完整浏览器窗口的自绘替代**：CDP 画面内没有原生右键菜单、原生 `<select>` 下拉、文件选择器、下载栏、打印对话框等浏览器窗口 UI；需要它们时请切到 Ego Lite 窗口，或让 Agent 用 `egolite select` 等动作。`beforeunload` 等原生提示可能只表现为拦截/放行。
+- **不是屏录**：90 ms 间隔的 JPEG 帧流，约 10 fps；操作和打字会实时反映，但视频/动画不如 Ego 窗口流畅。大页面高分辨率 + q92 会增加 CPU 与本机数据量；可以调低配置。
+- **共享一个页面**：所有 DSH 会话共享同一个 Ego Lite 任务空间和当前选中页（底栏 `所有会话共享 · 页面 pN · N 个标签页`）。多个会话时请先确认当前页。
+- **数据路径**：画面帧和状态只在 DSH Host ↔ 本机 Ego bridge 之间走 127.0.0.1 回环；DSH 会话里的 Agent `egolite snapshot/evaluate` 会把页面内容交给它所使用的模型（这是 Agent 能力本身）。不要把它当“所有数据永不出本机”的承诺。
+- **登录态**：复用你在本机 Ego Lite Profile 中已经登录、已授权的站点会话；不会绕过 CAPTCHA、2FA 或站点权限，也不能保证每个站点都保持登录。
+- **可访问性**：远程页面以图像显示，屏幕阅读器不能直接读网页 DOM；需要文本/结构时用 `egolite snapshot` 让 Agent 返回。对话框有标题/描述、`aria-modal`、Tab 焦点循环；标签栏是按钮 + `aria-current`（未实现完整 ARIA tabs 键盘模式）。暗色主题、极窄侧栏做了基础容器查询，但未逐一视觉回归。
+- **环境**：当前只在 Windows 11 + DSH 0.3.0-rc.4 + ego-browser 0.6.5.39 验证；macOS 未验证；Linux 不是 ego(lite) 的已发布平台。
+
+## 开发与验证
+
+- 改动后将 `dsh-egolite` 目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`。
+- 真实端到端验证过的操作：指针坐标映射、拖拽、滚轮、真实键盘输入（hello/Backspace/Enter/Space）、地址栏导航、链接跳转、前进/后退、创建/切换/关闭标签、target=_blank 自动跟随、alert/prompt 接受与输入、模式切换、地址提交后焦点回到页面、`Ctrl+L` 地址栏聚焦、插件重载后状态恢复。
+- 基础 UI 审查做过一次（独立 reviewer）并按意见修复了可发现性/焦点/加载反馈/对话框无障碍/标签语义等问题；分享截图统一用演示页，不包含私人账号内容。
+
+## Credit & license
+
+- 本仓库代码与文档：**MIT License © 2026 Bo Chen**，见 [LICENSE](LICENSE)。
+- ego(lite)、ego-browser 及相关名称/标识是 Citro Labs 的产品；[citrolabs/ego-lite](https://github.com/citrolabs/ego-lite) 仓库内容为 MIT（Copyright (c) 2026 CitroLabs）。本插件不复用/打包其浏览器应用；不使用官方 logo 作为本插件图标。
+- 感谢 ego(lite) 提供了让 Agent 与人类共用浏览器的工作方式，以及 `page.cdp()` 这样的底层能力——没有它，就没有这个侧栏。
+
+> **免责声明 / Disclaimer**  
+> ego(lite) is developed by Citro Labs. This repository is an independent, unofficial DSH plugin and is not affiliated with, sponsored by, or endorsed by Citro Labs. The ego(lite) browser application is a separate, free download and is not bundled or redistributed here.  
+> 本插件为独立第三方项目；如遇 ego(lite) 本体问题，请以官方渠道为准。
+
+See [CHANGELOG.md](CHANGELOG.md) for version history.

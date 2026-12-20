@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none" role="img" aria-label="Ego Lite browser">
+  <defs>
+    <linearGradient id="egolite-window" x1="7" y1="7" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3F73FA"/>
+      <stop offset="1" stop-color="#2955DB"/>
+    </linearGradient>
+  </defs>
+  <rect x="4.5" y="6.5" width="27" height="23" rx="5.5" fill="url(#egolite-window)"/>
+  <path d="M4.5 12.2C4.5 9.06 7.05 6.5 10.2 6.5h15.6c3.15 0 5.7 2.56 5.7 5.7v1.55H4.5V12.2Z" fill="#2143B6"/>
+  <circle cx="9.3" cy="9.9" r="1.15" fill="#CBD9FF"/>
+  <circle cx="13.1" cy="9.9" r="1.15" fill="#CBD9FF"/>
+  <circle cx="16.9" cy="9.9" r="1.15" fill="#CBD9FF"/>
+  <rect x="7.7" y="16.1" width="20.6" height="10.4" rx="2.2" fill="#F5F8FF"/>
+  <path d="M13.5 18.2 23.1 22l-4.3 1.15-1.8 4.05-3.5-8.99Z" fill="#2143B6"/>
+</svg>

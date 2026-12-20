@@ -1,0 +1,10 @@
+- insert:
+    - id: egolite-browser
+      name: '@local/dsh-egolite'
+      config:
+        taskSpaceName: DSH Ego Lite
+        autoStart: true
+        frameQuality: 92
+        frameMaxWidth: 3200
+        frameMaxHeight: 2000
+        frameIntervalMs: 90
