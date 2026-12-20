@@ -8,7 +8,14 @@
 > An independent, unofficial DSH plugin that brings your locally installed **ego(lite)** browser into DeepSeek Harness's right sidebar — real page, real input, plus the `egolite` agent tool.  
 > Not affiliated with or endorsed by Citro Labs. ego(lite) itself is a separate product; this repository does not bundle its browser application.
 
-**本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · [![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-3355cc)](https://github.com/deepseek-ai) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
+**本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · ![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-3355cc) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
+
+## 宣传片（54 秒）
+
+[![dsh-egolite 宣传片海报](docs/screenshots/video-poster.jpg)](https://github.com/2308087369/dsh-egolite/releases/tag/v1.1.0)
+
+54 秒 · 1920×1080 · 30 fps · H.264 + AAC；用 Remotion 制作，配乐为原创合成（无第三方音乐素材）。  
+[观看 / 下载 MP4](https://github.com/2308087369/dsh-egolite/releases/download/v1.1.0/dsh-egolite-promo.mp4) · [Release v1.1.0 说明](https://github.com/2308087369/dsh-egolite/releases/tag/v1.1.0)
 
 ---
 
