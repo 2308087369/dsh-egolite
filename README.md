@@ -8,7 +8,9 @@
 > An independent, unofficial DSH plugin that brings your locally installed **ego(lite)** browser into DeepSeek Harness's right sidebar — real page, real input, plus the `egolite` agent tool.  
 > Not affiliated with or endorsed by Citro Labs. ego(lite) itself is a separate product; this repository does not bundle its browser application.
 
-**本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · ![DSH](https://img.shields.io/badge/DSH-0.3.0--rc.4-3355cc) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
+**本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.5%20%3C0.4.0-3355cc) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
+
+> npm 包名：`dsh-egolite`。在 DSH 的 **插件 → 添加插件** 里直接填包名 `dsh-egolite` 即可安装（需已发布到 npm；见下方「安装」）。
 
 ## 宣传片（54 秒）
 
@@ -102,17 +104,25 @@
 
 1. 安装并启动 [ego(lite)](https://lite.ego.app/)（Windows 或 macOS；Windows 在官方创作者说明中标为 beta）。本插件在 **Windows + ego-browser 0.6.5.39 + DSH 0.3.0-rc.4** 上验证；**macOS 未验证**。
 2. 确认 `ego-browser` CLI 可用。Windows 典型路径是 `C:\Users\<你>\.local\share\ego\active_version_dir\ego-browser.exe`；插件也会读 `EGO_BROWSER_PATH` 环境变量。
-3. DSH 版本需满足 `^0.3.0-rc.4`（见 `package.json` 的 `engines.dsh`）。
+3. DSH 版本需满足 `>=0.2.2-rc.5 <0.4.0`（见 `package.json` 的 `engines.dsh`；0.3.0-rc.4 上验证，声明同时接纳 0.2.2-rc.5 及以上 0.2.x / 0.3.x）。
 
-**安装插件**
+**安装插件（npm 包名，推荐）**
 
-1. 从本仓库或 Releases 下载源码，把 `dsh-egolite` 目录放到磁盘上的任意位置（路径不要带会被误解析的字符）。
-2. 在 DSH 的 **插件 / Plugins** 页使用 **添加插件 / Add plugin**，选择 `dsh-egolite` 目录；如果使用 Agent 的 `plugin_manager` 工具，则是 `install_bundle`、`target` 传该目录的绝对路径。本仓库本身就是 DSH bundle（`dsh.bundle.patch` + `dsh.client`）。
+1. 在 DSH 的 **插件 / Plugins** 页使用 **添加插件 / Add plugin**，在包名输入框填 `dsh-egolite` 并确认安装。DSH 会用 pnpm 从 npm 拉取包并自动加入当前 profile 的 bundle 列表。
+2. 命令行等价方式（先完全退出 DSH Desktop）：
+   ```powershell
+   dsh plugin --profile desktop add dsh-egolite
+   ```
 3. 安装后插件会启用，并在右侧边栏自动打开 **Ego Lite** 标签。若没弹出，可在右侧边栏的引导页或 `+` 里选 **Ego Lite 浏览器**。
 4. 第一次连接需要几秒启动 `ego-browser nodejs`；状态变绿即 `已连接 · Agent 可控`。如果 Ego Lite 没运行或找不到 CLI，面板会显示错误、详情和「重新连接」。
 
-> 本仓库的包名是本地 bundle 名 `@local/dsh-egolite`。它不通过 npm 分发；以 GitHub 源码 / Release 目录安装。  
-> 已安装后更新：替换目录里的文件，然后在 DSH 里重载插件（或让 `plugin_manager` 关闭/启用 `egolite-browser` 行）。Ego 里的任务空间和页面会保留。
+**安装插件（本地目录，备选）**
+
+1. 从本仓库或 Releases 下载源码，把 `dsh-egolite` 目录放到磁盘上的任意位置（路径不要带会被误解析的字符）。
+2. 在 **添加插件 / Add plugin** 中选择该目录（或让 Agent 用 `plugin_manager` 的 `install_bundle`，`target` 传该目录绝对路径）。  
+   包内已包含 DSH bundle 声明（`dsh.bundle.patch` + `dsh.client`）与 npm 身份 `dsh-egolite`。
+
+> npm 包名就是 `dsh-egolite`（本仓库 `package.json` 的 `name`）。装好后更新：在插件页点更新，或退出桌面端后执行 `dsh plugin --profile desktop add dsh-egolite@latest`；本地目录安装则替换文件后重载插件。Ego 里的任务空间和页面会保留。
 
 ## 配置
 
@@ -171,11 +181,11 @@ ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页
 - **数据路径**：画面帧和状态只在 DSH Host ↔ 本机 Ego bridge 之间走 127.0.0.1 回环；DSH 会话里的 Agent `egolite snapshot/evaluate` 会把页面内容交给它所使用的模型（这是 Agent 能力本身）。不要把它当“所有数据永不出本机”的承诺。
 - **登录态**：复用你在本机 Ego Lite Profile 中已经登录、已授权的站点会话；不会绕过 CAPTCHA、2FA 或站点权限，也不能保证每个站点都保持登录。
 - **可访问性**：远程页面以图像显示，屏幕阅读器不能直接读网页 DOM；需要文本/结构时用 `egolite snapshot` 让 Agent 返回。对话框有标题/描述、`aria-modal`、Tab 焦点循环；标签栏是按钮 + `aria-current`（未实现完整 ARIA tabs 键盘模式）。暗色主题、极窄侧栏做了基础容器查询，但未逐一视觉回归。
-- **环境**：当前只在 Windows 11 + DSH 0.3.0-rc.4 + ego-browser 0.6.5.39 验证；macOS 未验证；Linux 不是 ego(lite) 的已发布平台。
+- **环境**：当前只在 Windows 11 + DSH 0.3.0-rc.4 + ego-browser 0.6.5.39 验证；声明兼容 `>=0.2.2-rc.5 <0.4.0`；macOS 未验证；Linux 不是 ego(lite) 的已发布平台。
 
 ## 开发与验证
 
-- 改动后将 `dsh-egolite` 目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`。
+- 改动后将 `dsh-egolite` 目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`；发布用 `npm publish`（`publishConfig.registry` 已指向 npmjs.org）。
 - 真实端到端验证过的操作：指针坐标映射、拖拽、滚轮、真实键盘输入（hello/Backspace/Enter/Space）、地址栏导航、链接跳转、前进/后退、创建/切换/关闭标签、target=_blank 自动跟随、alert/prompt 接受与输入、模式切换、地址提交后焦点回到页面、`Ctrl+L` 地址栏聚焦、插件重载后状态恢复。
 - 基础 UI 审查做过一次（独立 reviewer）并按意见修复了可发现性/焦点/加载反馈/对话框无障碍/标签语义等问题；分享截图统一用演示页，不包含私人账号内容。
 

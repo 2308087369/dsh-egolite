@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-egolite',
+  id: 'dsh-egolite',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
 
     const NAMESPACE = 'egolite';
     const KIND = 'egolite';
-    const TAB_ID = '@local/dsh-egolite';
+    const TAB_ID = 'dsh-egolite';
 
     const en = {
       'tabTitle': 'Ego Lite',

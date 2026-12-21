@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0] — 2026-12-21
+
+The “npm distribution + official Add-plugin path” release.
+
+### Changed
+
+- Package identity is now the public npm package name `dsh-egolite` (was the local bundle name `@local/dsh-egolite`): `package.json` `name`, the cordis patch row `name`, the client module registration id, and the sidebar tab id. The DSH Desktop **Plugins → Add plugin** dialog accepts the package name `dsh-egolite` directly and installs it from npm through pnpm.
+- `engines.dsh` widened from `^0.3.0-rc.4` to `>=0.2.2-rc.5 <0.4.0` (verified on DSH 0.3.0-rc.4, declared-compatible with 0.2.2-rc.5 and later 0.2.x / 0.3.x; semver is checked with `includePrerelease`).
+- `dsh.client.inject` now names the client packages whose services this plugin uses: `@deepseek-ai/dsh-client-locale`, `@deepseek-ai/dsh-client-ui-renderer`, `@deepseek-ai/dsh-client-ui-sidebar-right`.
+- Added `dsh.manifestVersion: 1`, `publishConfig` (`access: public`, npmjs registry) and the `./package.json` export so the plugin manager can read manifest metadata from the installed package.
+- README installation section rewritten: primary path is the npm package name (`dsh-egolite`, GUI **Add plugin** or `dsh plugin --profile desktop add dsh-egolite`); local-directory installation kept as a fallback. README badge/limits now state the new DSH range.
+
+### Added
+
+- `dsh-egolite` is ready to publish to npm with `npm publish` (packed file list validated with `npm pack --dry-run`).
+
 ## [1.1.0] — 2026-12-20
 
 The “native clarity + open source” release.

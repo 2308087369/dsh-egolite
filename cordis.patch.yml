@@ -1,6 +1,6 @@
 - insert:
     - id: egolite-browser
-      name: '@local/dsh-egolite'
+      name: 'dsh-egolite'
       config:
         taskSpaceName: DSH Ego Lite
         autoStart: true
