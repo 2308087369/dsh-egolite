@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.3.0] — 2026-12-21
+
+The “publish under an npm-accepted package name” release.
+
+### Changed
+
+- npm package name changed from `dsh-egolite` to `dsh-plugin-egolite`: the npm registry refuses the unscoped name `dsh-egolite` for a new package (its staged publish fails with `E400 Version uniqueness check failed unexpectedly`, and the registry-normalized form `dshegolite` collides with the existing `dsh-ego-lite`). `package.json` `name`, the cordis patch row `name` and the client module registration id (`window.__ModuleLoader__.load({ id: 'dsh-plugin-egolite', … })`) now use `dsh-plugin-egolite`.
+- The sidebar tab id stays `dsh-egolite` (internal identifier, independent of the package name) so existing saved sidebar layouts keep restoring.
+- README installation commands and notes now use `dsh-plugin-egolite` for **Add plugin** and `dsh plugin --profile desktop add dsh-plugin-egolite`; local-directory installation text no longer ties the folder name to the old package name.
+- README dev notes describe the current npm flow: `npm stage publish` + maintainer 2FA approval on the npmjs.com **Staged Packages** page (or `npm stage approve <id>`).
+
+### Notes
+
+- `dsh-egolite` was never published to npm; there is no old npm package to deprecate. The GitHub repository is still `2308087369/dsh-egolite`; only the npm package name changed.
+
 ## [1.2.0] — 2026-12-21
 
 The “npm distribution + official Add-plugin path” release.

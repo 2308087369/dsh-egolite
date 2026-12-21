@@ -1,4 +1,4 @@
-# dsh-egolite
+# dsh-plugin-egolite
 
 **把真实的 ego(lite) 浏览器，嵌进 DeepSeek Harness 的右侧边栏。**  
 左边和 Agent 聊天，右边看它亲自上网；同一块画面里，你也可以直接点击、输入、切标签页。
@@ -10,7 +10,7 @@
 
 **本项目开源（MIT）** · [![License: MIT](https://img.shields.io/badge/license-MIT-16a36a)](LICENSE) · ![DSH](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.5%20%3C0.4.0-3355cc) · 当前验证环境：Windows 11 · egolite 0.6.5.39 · DSH 0.3.0-rc.4
 
-> npm 包名：`dsh-egolite`。在 DSH 的 **插件 → 添加插件** 里直接填包名 `dsh-egolite` 即可安装（需已发布到 npm；见下方「安装」）。
+> npm 包名：`dsh-plugin-egolite`（GitHub 仓库仍叫 `dsh-egolite`）。在 DSH 的 **插件 → 添加插件** 里直接填包名 `dsh-plugin-egolite` 即可安装（见下方「安装」；npm 新包首次发布需维护者在 npmjs.com 用 2FA 批准暂存版本，批准后即可安装）。 
 
 ## 宣传片（54 秒）
 
@@ -108,21 +108,21 @@
 
 **安装插件（npm 包名，推荐）**
 
-1. 在 DSH 的 **插件 / Plugins** 页使用 **添加插件 / Add plugin**，在包名输入框填 `dsh-egolite` 并确认安装。DSH 会用 pnpm 从 npm 拉取包并自动加入当前 profile 的 bundle 列表。
+1. 在 DSH 的 **插件 / Plugins** 页使用 **添加插件 / Add plugin**，在包名输入框填 `dsh-plugin-egolite` 并确认安装。DSH 会用 pnpm 从 npm 拉取包并自动加入当前 profile 的 bundle 列表。
 2. 命令行等价方式（先完全退出 DSH Desktop）：
    ```powershell
-   dsh plugin --profile desktop add dsh-egolite
+   dsh plugin --profile desktop add dsh-plugin-egolite
    ```
 3. 安装后插件会启用，并在右侧边栏自动打开 **Ego Lite** 标签。若没弹出，可在右侧边栏的引导页或 `+` 里选 **Ego Lite 浏览器**。
 4. 第一次连接需要几秒启动 `ego-browser nodejs`；状态变绿即 `已连接 · Agent 可控`。如果 Ego Lite 没运行或找不到 CLI，面板会显示错误、详情和「重新连接」。
 
 **安装插件（本地目录，备选）**
 
-1. 从本仓库或 Releases 下载源码，把 `dsh-egolite` 目录放到磁盘上的任意位置（路径不要带会被误解析的字符）。
+1. 从本仓库或 Releases 下载源码，把源码目录放到磁盘上的任意位置（路径不要带会被误解析的字符）。
 2. 在 **添加插件 / Add plugin** 中选择该目录（或让 Agent 用 `plugin_manager` 的 `install_bundle`，`target` 传该目录绝对路径）。  
-   包内已包含 DSH bundle 声明（`dsh.bundle.patch` + `dsh.client`）与 npm 身份 `dsh-egolite`。
+   包内已包含 DSH bundle 声明（`dsh.bundle.patch` + `dsh.client`）与 npm 身份 `dsh-plugin-egolite`。
 
-> npm 包名就是 `dsh-egolite`（本仓库 `package.json` 的 `name`）。装好后更新：在插件页点更新，或退出桌面端后执行 `dsh plugin --profile desktop add dsh-egolite@latest`；本地目录安装则替换文件后重载插件。Ego 里的任务空间和页面会保留。
+> npm 包名就是 `dsh-plugin-egolite`（本仓库 `package.json` 的 `name`；此前 1.2.0 曾用名 `dsh-egolite`，该名称未在 npm 发布）。装好后更新：在插件页点更新，或退出桌面端后执行 `dsh plugin --profile desktop add dsh-plugin-egolite@latest`；本地目录安装则替换文件后重载插件。Ego 里的任务空间和页面会保留。
 
 ## 配置
 
@@ -185,7 +185,7 @@ ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页
 
 ## 开发与验证
 
-- 改动后将 `dsh-egolite` 目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`；发布用 `npm publish`（`publishConfig.registry` 已指向 npmjs.org）。
+- 改动后将源码目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`；发布到 npm 用 `npm stage publish` 提交暂存版本，再由维护者在 npmjs.com 的 **Staged Packages** 页面（或 `npm stage approve <id>`）完成 2FA 批准（`publishConfig.registry` 已指向 npmjs.org）。
 - 真实端到端验证过的操作：指针坐标映射、拖拽、滚轮、真实键盘输入（hello/Backspace/Enter/Space）、地址栏导航、链接跳转、前进/后退、创建/切换/关闭标签、target=_blank 自动跟随、alert/prompt 接受与输入、模式切换、地址提交后焦点回到页面、`Ctrl+L` 地址栏聚焦、插件重载后状态恢复。
 - 基础 UI 审查做过一次（独立 reviewer）并按意见修复了可发现性/焦点/加载反馈/对话框无障碍/标签语义等问题；分享截图统一用演示页，不包含私人账号内容。
 

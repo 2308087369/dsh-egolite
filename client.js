@@ -1,5 +1,6 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-egolite',
+  // Must equal the npm package name: DSH looks the browser module up by it.
+  id: 'dsh-plugin-egolite',
   factory(require) {
     const React = require('react');
     const h = React.createElement;
@@ -7,6 +8,8 @@ window.__ModuleLoader__.load({
 
     const NAMESPACE = 'egolite';
     const KIND = 'egolite';
+    // Stable internal tab id (independent of the npm package name, so saved
+    // sidebar layouts keep restoring across package renames).
     const TAB_ID = 'dsh-egolite';
 
     const en = {
