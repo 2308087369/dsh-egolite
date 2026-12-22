@@ -18,6 +18,9 @@ const BRIDGE_URL = pathToFileURL(BRIDGE_ENTRY).href;
 const ROUTE_BASE = '/dsh-egolite';
 const TOOL_NAME = 'egolite';
 const PROTOCOL_VERSION = 1;
+const DEFAULT_SPACE = 'DSH Ego Lite';
+const SPACE_NAME_MAX = 120;
+const SPACE_CATALOG_TTL_MS = 4000;
 
 export const name = 'dsh-egolite';
 export const inject = ['webServer', 'tools'];
@@ -37,7 +40,7 @@ function resolveConfig(raw) {
   };
   const taskSpaceName = typeof input.taskSpaceName === 'string' && input.taskSpaceName.trim()
     ? input.taskSpaceName.trim()
-    : 'DSH Ego Lite';
+    : DEFAULT_SPACE;
   return {
     taskSpaceName,
     autoStart: input.autoStart !== false,
@@ -97,6 +100,182 @@ function excerpt(text, max = 600) {
 }
 
 /**
+ * Plugin-owned state lives outside the DSH profile manifest so that saving a
+ * workspace mapping never rewrites cordis.patch.yml or restarts the plugin.
+ */
+function dataDirectory() {
+  if (process.env.EGOLITE_DATA_DIR) return process.env.EGOLITE_DATA_DIR;
+  const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh');
+  return path.join(home, 'plugins-data', 'dsh-plugin-egolite');
+}
+
+function normalizeSpaceName(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed || null;
+}
+
+/**
+ * Durable DSH workspace id -> Ego task space name bindings. A workspace with
+ * no entry falls back to the plugin row's configured `taskSpaceName`.
+ */
+class SpaceBindings {
+  constructor(logger) {
+    this.logger = logger;
+    this.file = path.join(dataDirectory(), 'task-spaces.json');
+    this.loaded = false;
+    this.map = new Map();
+  }
+
+  ensureLoaded() {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const entries = raw && typeof raw === 'object' && raw.mappings && typeof raw.mappings === 'object'
+        ? raw.mappings : {};
+      for (const [workspaceId, value] of Object.entries(entries)) {
+        const name = normalizeSpaceName(typeof value === 'string' ? value : value?.spaceName);
+        if (workspaceId && name) this.map.set(workspaceId, name);
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') {
+        this.logger.warn?.(`egolite: could not read task-space mappings (${this.file}): ${error?.message || error}`);
+      }
+    }
+  }
+
+  get(workspaceId) {
+    this.ensureLoaded();
+    return workspaceId ? this.map.get(workspaceId) ?? null : null;
+  }
+
+  entries() {
+    this.ensureLoaded();
+    return [...this.map.entries()];
+  }
+
+  /** Persist first, then commit in memory, so a failed write keeps the old view. */
+  set(workspaceId, spaceName) {
+    this.ensureLoaded();
+    const next = new Map(this.map);
+    if (spaceName) next.set(workspaceId, spaceName);
+    else next.delete(workspaceId);
+    const mappings = {};
+    for (const [id, name] of next) mappings[id] = { spaceName: name };
+    const payload = { version: 1, updatedAt: new Date().toISOString(), mappings };
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const temp = `${this.file}.${process.pid}.tmp`;
+    fs.writeFileSync(temp, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+    fs.renameSync(temp, this.file);
+    this.map = next;
+  }
+}
+
+/**
+ * Enumerate Ego's own task spaces with a short-lived one-shot CLI run. This is
+ * separate from the long-lived bridge workers: listing must work even before
+ * any workspace has been bound to a bridge.
+ */
+function listEgoSpaces(timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const cli = resolveEgoCli();
+    const code = [
+      'try {',
+      '  const spaces = await listTaskSpaces();',
+      '  const rows = (spaces || []).map((space) => ({',
+      '    id: space.id, name: space.name, ownership: space.ownership || null,',
+      '    profileId: space.profileId ?? null, profileName: space.profileName || null,',
+      '    pinned: space.pinned === true,',
+      '    recentTabTitles: Array.isArray(space.recentTabTitles) ? space.recentTabTitles.slice(0, 5) : [],',
+      '  }));',
+      '  console.log("__EGOLITE_SPACES__" + JSON.stringify(rows));',
+      '} catch (error) {',
+      '  console.log("__EGOLITE_SPACES_ERR__" + (error && error.message ? error.message : String(error)));',
+      '}',
+    ].join('\n');
+    let child;
+    try {
+      child = spawn(cli, ['nodejs', '-e', code], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+        env: { ...process.env, EGO_BROWSER_PATH: cli },
+      });
+    } catch (error) {
+      reject(new Error(`Could not start ego-browser (${cli}): ${error.message}`));
+      return;
+    }
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch { /* already gone */ }
+      finish(reject, new Error(`Listing Ego task spaces timed out after ${Math.round(timeoutMs / 1000)}s.`));
+    }, timeoutMs);
+    timer.unref?.();
+    // `ego-browser nodejs` writes the script's console output to its stderr
+    // (stdout stays silent), so the result marker can arrive on either pipe.
+    child.stdout?.on('data', (chunk) => { stdout = excerpt(stdout + String(chunk), 400000); });
+    child.stderr?.on('data', (chunk) => { stderr = excerpt(stderr + String(chunk), 400000); });
+    child.on('error', (error) => finish(reject, new Error(`Could not start ego-browser (${cli}): ${error.message}`)));
+    child.on('close', () => {
+      const lines = `${stdout}\n${stderr}`.split(/\r?\n/);
+      const marker = '__EGOLITE_SPACES__';
+      const errorMarker = '__EGOLITE_SPACES_ERR__';
+      const errorLine = lines.find((line) => line.includes(errorMarker));
+      if (errorLine) {
+        finish(reject, new Error(errorLine.slice(errorLine.indexOf(errorMarker) + errorMarker.length).trim() || 'Listing Ego task spaces failed.'));
+        return;
+      }
+      const line = lines.find((item) => item.includes(marker));
+      if (!line) {
+        const detail = (stderr || stdout).trim();
+        finish(reject, new Error(`Listing Ego task spaces failed.${detail ? `\n${detail}` : ''}`));
+        return;
+      }
+      try {
+        const parsed = JSON.parse(line.slice(line.indexOf(marker) + marker.length));
+        finish(resolve, Array.isArray(parsed) ? parsed : []);
+      } catch (error) {
+        finish(reject, new Error(`Invalid task space list: ${error.message}`));
+      }
+    });
+  });
+}
+
+class SpaceCatalog {
+  constructor() {
+    this.spaces = null;
+    this.error = null;
+    this.at = 0;
+    this.inflight = null;
+  }
+
+  async list({ force = false } = {}) {
+    const now = Date.now();
+    if (!force && this.at && now - this.at < SPACE_CATALOG_TTL_MS) {
+      if (this.error) throw this.error;
+      return this.spaces ?? [];
+    }
+    if (!this.inflight) {
+      this.inflight = listEgoSpaces()
+        .then(
+          (spaces) => { this.spaces = spaces; this.error = null; return spaces; },
+          (error) => { this.spaces = null; this.error = error; throw error; },
+        )
+        .finally(() => { this.at = Date.now(); this.inflight = null; });
+    }
+    return await this.inflight;
+  }
+}
+
+/**
  * One bridge = one supervised `ego-browser nodejs` worker in one task space.
  * It owns the loopback TCP server the worker connects back to, plus the latest
  * frame/state for UI subscribers.
@@ -105,7 +284,11 @@ class EgoBridge {
   constructor(logger, config) {
     this.logger = logger;
     this.config = config;
-    this.artifactDir = path.join(os.tmpdir(), 'dsh-egolite');
+    // One artifact folder per task space so concurrent bridges never share a
+    // screenshot directory. Note: this nests below the pre-1.4 shared folder
+    // (<tmpdir>/dsh-egolite/), so screenshot paths differ from older releases.
+    const spaceSlug = String(config.taskSpaceName || DEFAULT_SPACE).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 60) || 'space';
+    this.artifactDir = path.join(os.tmpdir(), 'dsh-egolite', spaceSlug);
     this.server = null;
     this.socket = null;
     this.child = null;
@@ -168,8 +351,10 @@ class EgoBridge {
     res.on('drain', () => { sub.blocked = false; });
     this.subscribers.add(sub);
     if (this.phase === 'idle' || this.phase === 'error') {
-      // A client is looking again: restart the bridge on demand.
-      void this.start();
+      // A client is looking again: restart the bridge on demand. Swallow the
+      // rejection here — `start()` records it through `fail()` and broadcasts a
+      // status, and the tool/UI surfaces the error on demand.
+      void this.start().catch(() => {});
     } else {
       try {
         res.write(JSON.stringify({ type: 'snapshot', ...this.snapshot() }) + '\n');
@@ -201,15 +386,18 @@ class EgoBridge {
       this.resolveReady = resolve;
       this.rejectReady = reject;
     });
-    // Prevent an unhandled rejection when nobody is awaiting (e.g. background auto-start).
-    this.readyPromise.catch(() => {});
     try {
       await this.startServerAndChild();
     } catch (error) {
       this.fail(error);
       throw error;
     }
-    return this.readyPromise;
+    // startServerAndChild() resolved, so no synchronous failure can replace the
+    // promise any more. Attach the background-rejection handler only now, and
+    // return the same settled-ready promise to every waiter.
+    const ready = this.readyPromise;
+    ready.catch(() => {});
+    return ready;
   }
 
   clearRestart() {
@@ -533,17 +721,133 @@ class EgoBridge {
   }
 }
 
+/**
+ * Owns one EgoBridge per Ego task space and routes a DSH Session to the bridge
+ * bound to that Session's DSH workspace. Unmapped workspaces fall back to the
+ * plugin's configured default `taskSpaceName`, which keeps the old shared-space
+ * behaviour for anyone who never opens the task-space picker.
+ */
+class BridgeManager {
+  constructor(logger, config, bindings, workspaceRegistry) {
+    this.logger = logger;
+    this.config = config;
+    this.bindings = bindings;
+    this.workspaceRegistry = workspaceRegistry;
+    this.bridges = new Map();
+  }
+
+  /** Resolve a DSH Session to its DSH workspace, or null when it is unattached. */
+  workspaceFor(sessionId) {
+    if (!sessionId) return null;
+    try {
+      const registry = this.workspaceRegistry?.();
+      if (!registry) return null;
+      for (const workspace of registry.list()) {
+        if (Array.isArray(workspace.sessionIds) && workspace.sessionIds.includes(sessionId)) {
+          return { id: workspace.id, title: workspace.title || '', path: workspace.path || '' };
+        }
+      }
+    } catch (error) {
+      this.logger.debug?.(`egolite: workspace lookup failed: ${error?.message || error}`);
+    }
+    return null;
+  }
+
+  /**
+   * Mapping identity: the durable DSH workspace id when the Session belongs to
+   * a workspace, otherwise a session-scoped key so even unattached sessions can
+   * be pinned to a space.
+   */
+  keyFor(sessionId, workspace) {
+    if (workspace) return `workspace:${workspace.id}`;
+    if (sessionId) return `session:${sessionId}`;
+    return null;
+  }
+
+  bridgeFor(spaceName) {
+    const name = normalizeSpaceName(spaceName) || this.config.taskSpaceName;
+    let bridge = this.bridges.get(name);
+    if (!bridge) {
+      bridge = new EgoBridge(this.logger, { ...this.config, taskSpaceName: name });
+      this.bridges.set(name, bridge);
+    }
+    return bridge;
+  }
+
+  /**
+   * Everything the UI and the tool need to know about one DSH Session.
+   * `parentSessionId` is optional lineage from a subagent / forked Session:
+   * when the Session itself is not attached to a DSH workspace it inherits the
+   * workspace mapping of its direct parent, so a subagent's egolite calls
+   * stay in the same Ego task space as the conversation that spawned it.
+   */
+  targetFor(sessionId, parentSessionId = null) {
+    const session = typeof sessionId === 'string' && sessionId.trim() ? sessionId.trim() : null;
+    const workspace = this.workspaceFor(session) || this.workspaceFor(parentSessionId);
+    const key = this.keyFor(session, workspace);
+    const mapped = key ? this.bindings.get(key) : null;
+    const effective = mapped || this.config.taskSpaceName;
+    return {
+      sessionId: session,
+      key,
+      workspace,
+      mapped,
+      effective,
+      defaultSpace: this.config.taskSpaceName,
+      bridge: this.bridgeFor(effective),
+    };
+  }
+
+  describe(target) {
+    return {
+      sessionId: target.sessionId,
+      key: target.key,
+      workspace: target.workspace
+        ? { id: target.workspace.id, title: target.workspace.title, path: target.workspace.path }
+        : null,
+      mapped: target.mapped,
+      effective: target.effective,
+      defaultSpace: target.defaultSpace,
+    };
+  }
+
+  /** Human-readable usage of each bound space, for the picker's annotations. */
+  usageList() {
+    const out = [];
+    for (const [key, spaceName] of this.bindings.entries()) {
+      let label = key;
+      if (key.startsWith('workspace:')) {
+        const id = key.slice('workspace:'.length);
+        let title = '';
+        try { title = this.workspaceRegistry?.()?.get(id)?.title || ''; } catch { /* registry unavailable */ }
+        label = title || id;
+      } else if (key.startsWith('session:')) {
+        label = `session ${key.slice('session:'.length).slice(0, 8)}…`;
+      }
+      out.push({ key, spaceName, label });
+    }
+    return out;
+  }
+
+  /** Bound names that no bridge should be left running for. */
+  async dispose() {
+    const bridges = [...this.bridges.values()];
+    this.bridges.clear();
+    await Promise.allSettled(bridges.map((bridge) => bridge.dispose()));
+  }
+}
+
 function createToolDescription(config) {
   return [
     'Control the live Ego Lite browser page mirrored in the right sidebar. This is a real Chromium browser running in the Ego Lite app; every action is reflected immediately in the right-side panel.',
-    `The panel mirrors the agent-owned Ego Lite task space "${config.taskSpaceName}". Use this tool for browsing instead of opening another browser or a different task space.`,
+    `Task spaces: every DSH workspace can be bound to its own agent-owned Ego Lite task space from the "Ego task space" picker at the top of the Ego Lite panel. This tool automatically routes each call to the Ego task space bound to the calling session's DSH workspace, so different workspaces browse independently. Workspaces without a binding use the default task space "${config.taskSpaceName}". The right-side panel mirrors the same task space as its own session's tool calls.`,
     'Workflow: use navigate to open a page, snapshot to read its accessible structure and element refs, then click/fill/press/type/scroll with those refs or CSS/text locators. Take a fresh snapshot after actions that change the page; refs may be reused only while the page is unchanged. Use screenshot and read_image when layout, images, or visual verification matters. Use evaluate for targeted page data or unsupported interactions.',
     'Actions: navigate, snapshot, click, fill, select, press, type, hover, scroll, evaluate, wait_for, screenshot, tabs, new_tab, select_tab, close_tab, back, forward, reload, accept_dialog, dismiss_dialog, get_info.',
     'A user may also operate the embedded browser directly. A synchronous page dialog (alert/confirm/prompt) blocks the page: inspect it with get_info, then use accept_dialog (with promptText for a prompt) or dismiss_dialog.',
   ].join('\n');
 }
 
-function createTool(config, bridge) {
+function createTool(config, manager) {
   const timeoutMs = 90000;
   const actions = [
     'navigate', 'snapshot', 'click', 'fill', 'select', 'press', 'type', 'hover', 'scroll', 'evaluate',
@@ -599,7 +903,7 @@ function createTool(config, bridge) {
     timeoutMs,
     parameters,
     output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
-    async execute(rawArgs) {
+    async execute(rawArgs, exec) {
       const args = rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs) ? rawArgs : {};
       if (typeof args.action !== 'string' || !actions.includes(args.action)) {
         throw new Error(`egolite: action must be one of: ${actions.join(', ')}`);
@@ -621,7 +925,14 @@ function createTool(config, bridge) {
         ? Math.max(30000, Number(args.timeoutMs) || 10000) + 5000
         : ['navigate', 'reload', 'new_tab', 'close_tab', 'back', 'forward'].includes(action) ? 60000
           : ['accept_dialog', 'dismiss_dialog'].includes(action) ? 20000 : 45000;
-      return await bridge.request(action, rest, timeout);
+      // ToolRunContext.agent.id is the calling DSH SessionId; route the call to
+      // the Ego task space bound to that Session's DSH workspace. Subagent
+      // sessions are not listed by the workspace registry themselves, so they
+      // follow their direct parent's workspace mapping.
+      const sessionId = exec?.agent?.id ?? null;
+      const parentSessionId = exec?.agent?.session?.header?.parentSession ?? null;
+      const target = manager.targetFor(sessionId, parentSessionId);
+      return await target.bridge.request(action, rest, timeout);
     },
     isConcurrencySafe: () => false,
   };
@@ -635,9 +946,15 @@ function createTool(config, bridge) {
 export async function apply(ctx, rawConfig) {
   const config = resolveConfig(rawConfig);
   const logger = typeof ctx.logger === 'function' ? ctx.logger('egolite') : console;
-  const bridge = new EgoBridge(logger, config);
+  const bindings = new SpaceBindings(logger);
+  const catalog = new SpaceCatalog();
+  // workspaceRegistry is an optional DSH service: read it lazily so the plugin
+  // still loads in profiles that do not compose it.
+  const workspaceRegistry = () => (typeof ctx.get === 'function' ? ctx.get('workspaceRegistry') : ctx.workspaceRegistry);
+  const manager = new BridgeManager(logger, config, bindings, workspaceRegistry);
   let toolDispose = null;
   let closeRoutes = [];
+  const streams = new Set();
   const uiCommands = new Set([
     'navigate', 'back', 'forward', 'select_tab', 'new_tab', 'close_tab',
     'accept_dialog', 'dismiss_dialog',
@@ -645,6 +962,23 @@ export async function apply(ctx, rawConfig) {
   const writeJson = (res, status, payload) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(payload));
+  };
+  const readSessionId = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null);
+  const queryOf = (req) => {
+    try { return new URL(req.url || '/', 'http://127.0.0.1').searchParams; } catch { return new URLSearchParams(); }
+  };
+
+  /**
+   * Close the UI streams that follow one session's or workspace's bridge so
+   * they reconnect to its new target. A workspace mapping change affects every
+   * session attached to that workspace, not only the one that made the change.
+   */
+  const dropStreamsFor = (sessionId, key = null) => {
+    for (const stream of [...streams]) {
+      if (stream.sessionId !== sessionId && !(key && stream.key === key)) continue;
+      streams.delete(stream);
+      try { stream.bridge.removeSubscriber(stream.sub); } catch { /* ignore */ }
+    }
   };
 
   const sseHandler = (req, res) => {
@@ -659,18 +993,53 @@ export async function apply(ctx, rawConfig) {
       'x-accel-buffering': 'no',
       'connection': 'keep-alive',
     });
+    const sessionId = readSessionId(queryOf(req).get('session'));
+    const target = manager.targetFor(sessionId);
+    const bridge = target.bridge;
+    try {
+      res.write(JSON.stringify({ type: 'target', target: manager.describe(target) }) + '\n');
+    } catch { /* connection already went away */ }
     const sub = bridge.addSubscriber(res);
+    const stream = { res, sub, bridge, sessionId, key: target.key };
+    streams.add(stream);
     const heartbeat = setInterval(() => {
       try { if (!sub.blocked) sub.res.write(JSON.stringify({ type: 'ping', t: Date.now() }) + '\n'); } catch { /* ignore */ }
     }, 15000);
     heartbeat.unref?.();
     const cleanup = () => {
       clearInterval(heartbeat);
+      streams.delete(stream);
       bridge.removeSubscriber(sub);
     };
     req.on('close', cleanup);
     res.on('close', cleanup);
     res.on('error', cleanup);
+  };
+
+  const spacesHandler = (req, res) => {
+    if (req.method !== 'GET') {
+      res.writeHead(405, { allow: 'GET' });
+      res.end();
+      return;
+    }
+    void (async () => {
+      const query = queryOf(req);
+      const sessionId = readSessionId(query.get('session'));
+      const force = query.get('refresh') === '1';
+      const target = manager.targetFor(sessionId);
+      const base = {
+        ok: true,
+        target: manager.describe(target),
+        defaultSpace: config.taskSpaceName,
+        bindings: manager.usageList(),
+      };
+      try {
+        const spaces = await catalog.list({ force });
+        writeJson(res, 200, { ...base, spaces: Array.isArray(spaces) ? spaces : [] });
+      } catch (error) {
+        writeJson(res, 200, { ...base, spaces: null, error: safeError(error).message });
+      }
+    })();
   };
 
   const actionHandler = (req, res) => {
@@ -693,15 +1062,62 @@ export async function apply(ctx, rawConfig) {
       void (async () => {
         let payload = {};
         try { payload = JSON.parse(body || '{}'); } catch { /* handled below */ }
+        if (!payload || typeof payload !== 'object') payload = {};
+        const sessionId = readSessionId(payload.sessionId);
         try {
+          if (payload.action === 'map') {
+            const target = manager.targetFor(sessionId);
+            if (!sessionId || !target.key) {
+              writeJson(res, 400, { ok: false, error: 'A sessionId is required to change the Ego task space.' });
+              return;
+            }
+            const requested = normalizeSpaceName(payload.spaceName);
+            if (requested && requested.length > SPACE_NAME_MAX) {
+              writeJson(res, 400, { ok: false, error: `Ego task space names are limited to ${SPACE_NAME_MAX} characters.` });
+              return;
+            }
+            // The configured default is always allowed (it may be created on
+            // connect). Any other target must be a live agent-owned space.
+            if (requested && requested !== config.taskSpaceName) {
+              let spaces;
+              try {
+                spaces = await catalog.list({ force: true });
+              } catch (error) {
+                writeJson(res, 503, { ok: false, error: `Could not verify Ego task spaces: ${safeError(error).message}` });
+                return;
+              }
+              const found = spaces.find((space) => space.name === requested);
+              if (!found) {
+                writeJson(res, 400, { ok: false, error: `Ego task space "${requested}" no longer exists. Refresh the list and try again.` });
+                return;
+              }
+              if (found.ownership !== 'agent') {
+                writeJson(res, 400, { ok: false, error: `Ego task space "${requested}" is not agent-owned (${found.ownership || 'unknown'}); the egolite bridge can only drive agent-owned spaces.` });
+                return;
+              }
+            }
+            const unbind = !requested || requested === config.taskSpaceName;
+            try {
+              bindings.set(target.key, unbind ? null : requested);
+            } catch (error) {
+              writeJson(res, 500, { ok: false, error: `Could not save the task-space mapping: ${safeError(error).message}` });
+              return;
+            }
+            const updated = manager.targetFor(sessionId);
+            const scope = target.workspace ? `workspace "${target.workspace.title || target.workspace.id}"` : `session ${sessionId}`;
+            logger.info?.(`egolite: ${scope} -> Ego task space "${updated.effective}"${unbind ? ' (default)' : ''}`);
+            dropStreamsFor(sessionId, target.key);
+            writeJson(res, 200, { ok: true, target: manager.describe(updated), bindings: manager.usageList() });
+            return;
+          }
           if (payload.action === 'reconnect') {
-            await bridge.reconnect();
+            await manager.targetFor(sessionId).bridge.reconnect();
             res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
             res.end(JSON.stringify({ ok: true }));
             return;
           }
           if (payload.action === 'reload') {
-            const value = await bridge.request('reload', {}, 60000);
+            const value = await manager.targetFor(sessionId).bridge.request('reload', {}, 60000);
             writeJson(res, 200, { ok: true, result: value });
             return;
           }
@@ -714,7 +1130,7 @@ export async function apply(ctx, rawConfig) {
             const args = payload.args && typeof payload.args === 'object' && !Array.isArray(payload.args)
               ? payload.args : {};
             const timeout = ['navigate', 'back', 'forward', 'new_tab', 'close_tab'].includes(command) ? 60000 : 30000;
-            const value = await bridge.request(command, args, timeout);
+            const value = await manager.targetFor(sessionId).bridge.request(command, args, timeout);
             writeJson(res, 200, { ok: true, result: value });
             return;
           }
@@ -723,12 +1139,12 @@ export async function apply(ctx, rawConfig) {
               writeJson(res, 400, { ok: false, error: 'input requires 1–512 events.' });
               return;
             }
-            await bridge.request('input_batch', { events: payload.events }, 30000);
+            await manager.targetFor(sessionId).bridge.request('input_batch', { events: payload.events }, 30000);
             writeJson(res, 200, { ok: true });
             return;
           }
           if (payload.action === 'wake') {
-            void bridge.start().catch((error) => {
+            void manager.targetFor(sessionId).bridge.start().catch((error) => {
               logger.warn?.(`egolite wake failed: ${safeError(error).message}`);
             });
             writeJson(res, 200, { ok: true });
@@ -747,6 +1163,7 @@ export async function apply(ctx, rawConfig) {
   ctx.effect(() => {
     closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/events`, handler: sseHandler }));
     closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/action`, handler: actionHandler }));
+    closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/spaces`, handler: spacesHandler }));
     return () => {
       for (const close of closeRoutes.splice(0)) {
         try { close(); } catch { /* ignore */ }
@@ -755,7 +1172,7 @@ export async function apply(ctx, rawConfig) {
   }, 'dsh-egolite: HTTP routes');
 
   ctx.effect(() => {
-    const dispose = ctx.tools.register(createTool(config, bridge));
+    const dispose = ctx.tools.register(createTool(config, manager));
     toolDispose = dispose;
     return () => {
       try { dispose(); } catch { /* ignore */ }
@@ -764,15 +1181,21 @@ export async function apply(ctx, rawConfig) {
   }, 'dsh-egolite: tool');
 
   ctx.effect(() => () => {
-    void bridge.dispose();
-  }, 'dsh-egolite: bridge');
+    // End the UI streams first so every connected panel reconnects (or shows
+    // its error state) instead of waiting on a bridge that is being disposed.
+    for (const stream of [...streams]) {
+      try { stream.bridge.removeSubscriber(stream.sub); } catch { /* ignore */ }
+    }
+    streams.clear();
+    void manager.dispose();
+  }, 'dsh-egolite: bridges');
 
   if (config.autoStart) {
     // Do not block plugin activation if Ego Lite is not running yet; the UI and
     // tool surface the error and can reconnect later.
-    void bridge.start().catch((error) => {
+    void manager.bridgeFor(config.taskSpaceName).start().catch((error) => {
       logger.warn?.(`egolite auto-start failed: ${safeError(error).message}`);
     });
   }
-  logger.info?.('DSH Eglite loaded: right-sidebar Ego Lite page and egolite tool are ready.');
+  logger.info?.(`DSH Eglite loaded: right-sidebar Ego Lite page and egolite tool are ready (default task space "${config.taskSpaceName}", per-workspace mappings from ${bindings.file}).`);
 }

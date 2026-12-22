@@ -67,7 +67,6 @@ window.__ModuleLoader__.load({
       'help.paste': 'Paste text into page',
       'help.pageTab': 'Move focus inside page',
       'frame.aria': 'Ego Lite live browser page. Remote content is rendered as an image; ask the agent to use egolite snapshot for accessible text.',
-      'footer.sharedTip.embed': 'All DSH sessions share this Ego Lite page. Switch tabs from the tab bar, or ask the agent.',
       'embed.note.tip': 'Native browser UI such as context menus, native select popups, file pickers and downloads stays in the Ego Lite window; you can also ask the agent to handle those.',
       'readonly.badge': 'Read-only',
       'readonly.tooltip': 'Read-only live mirror. Ask the agent in chat to operate this page.',
@@ -88,8 +87,23 @@ window.__ModuleLoader__.load({
       'tabs.one': '1 tab',
       'tabs.many': '{n} tabs',
       'footer.selected': 'Page {label}',
-      'footer.sharedLabel': 'Shared across sessions',
-      'footer.sharedTip': 'All DSH sessions share this Ego Lite page. Ask the agent to switch Ego Lite tabs.',
+      'footer.space': 'Task space {space}',
+      'footer.spaceTip': 'Different DSH workspaces map to independent Ego task spaces. Change the mapping from the Task space picker above.',
+      'space.label': 'Task space',
+      'space.aria': 'Ego task space for this DSH workspace',
+      'space.hint': 'Each DSH workspace can use its own Ego task space. Pages, tabs and the egolite tool follow this mapping.',
+      'space.default': 'Default · {space}',
+      'space.defaultEmpty': 'Default task space',
+      'space.refresh': 'Refresh task spaces',
+      'space.loading': 'Loading task spaces…',
+      'space.switching': 'Switching task space…',
+      'space.error': 'Could not switch the Ego task space',
+      'space.listError': 'Could not list Ego task spaces',
+      'space.missing': 'not found in Ego',
+      'space.ownership.user': 'user-owned',
+      'space.ownership.other': 'not agent-owned',
+      'space.shared': 'Also in use by {n} other mapping(s)',
+      'space.sessionOnly': 'This session is not attached to a DSH workspace yet, so the choice applies to this session only.',
     };
 
     const zh = {
@@ -147,7 +161,6 @@ window.__ModuleLoader__.load({
       'help.paste': '粘贴文本到页面',
       'help.pageTab': '页面内焦点',
       'frame.aria': 'Ego Lite 实时浏览器页面。远程页面以图像呈现；需要可访问文本时可让 Agent 使用 egolite snapshot。',
-      'footer.sharedTip.embed': '所有 DSH 会话共享同一个 Ego Lite 页面。可从标签栏切换标签页，或让 Agent 操作。',
       'embed.note.tip': '原生右键菜单、原生下拉框、文件选择器、下载栏等浏览器原生 UI 仍在 Ego Lite 窗口中；这些操作也可以让 Agent 处理。',
       'readonly.badge': '只读镜像',
       'readonly.tooltip': '只读实时镜像。请在对话中让 Agent 操作页面。',
@@ -168,8 +181,23 @@ window.__ModuleLoader__.load({
       'tabs.one': '1 个标签页',
       'tabs.many': '{n} 个标签页',
       'footer.selected': '页面 {label}',
-      'footer.sharedLabel': '所有会话共享',
-      'footer.sharedTip': '所有 DSH 会话共享同一个 Ego Lite 页面。切换标签页请让 Agent 操作。',
+      'footer.space': '任务空间 {space}',
+      'footer.spaceTip': '不同的 DSH 工作区映射到各自独立的 Ego 任务空间；可在上方的「任务空间」选择器中更改。',
+      'space.label': '任务空间',
+      'space.aria': '当前 DSH 工作区使用的 Ego 任务空间',
+      'space.hint': '每个 DSH 工作区可以使用独立的 Ego 任务空间；页面、标签页和 egolite 工具都按此映射工作。',
+      'space.default': '默认 · {space}',
+      'space.defaultEmpty': '默认任务空间',
+      'space.refresh': '刷新任务空间列表',
+      'space.loading': '正在读取任务空间…',
+      'space.switching': '正在切换任务空间…',
+      'space.error': '切换 Ego 任务空间失败',
+      'space.listError': '无法读取 Ego 任务空间列表',
+      'space.missing': 'Ego 中未找到',
+      'space.ownership.user': '用户空间',
+      'space.ownership.other': '非 Agent 空间',
+      'space.shared': '另有 {n} 个映射也在使用此空间',
+      'space.sessionOnly': '此会话尚未关联到 DSH 工作区，当前选择仅对本次会话生效。',
     };
 
     function fill(template, values) {
@@ -233,6 +261,29 @@ window.__ModuleLoader__.load({
   display: flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box;
   height: 38px; padding: 0 6px 0 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
 }
+.egolite-spacerow {
+  display: flex; flex: 0 0 auto; align-items: center; gap: 6px; box-sizing: border-box;
+  min-height: 34px; padding: 3px 6px 3px 10px; border-bottom: 0.5px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2));
+  background: var(--dsw-alias-bg-base);
+}
+.egolite-space-label {
+  flex: 0 0 auto; white-space: nowrap; color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif);
+}
+.egolite-space-select {
+  flex: 1 1 auto; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 6px;
+  color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1);
+  border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm, 6px);
+  font: var(--dsw-font-xxxs-11, 11px/1.4 system-ui, sans-serif); outline: none; cursor: pointer;
+}
+.egolite-space-select:focus-visible { outline: 1.5px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
+.egolite-space-select:disabled { opacity: 0.6; cursor: default; }
+.egolite-space-note {
+  flex: 0 0 auto; padding: 5px 10px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-2);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
+  font: var(--dsw-font-xxxs-11, 11px/1.45 system-ui, sans-serif); overflow-wrap: anywhere;
+}
+.egolite-space-note.is-error { color: var(--dsw-alias-state-error-primary); }
 .egolite-brand { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; font-weight: 600; color: var(--dsw-alias-label-primary); }
 .egolite-brand-name { white-space: nowrap; }
 .egolite-dot { display: block; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-state-idle-primary); }
@@ -480,8 +531,9 @@ window.__ModuleLoader__.load({
 }
 `;
 
-    function createLiveClient() {
-      let snapshot = { stream: 'idle', phase: 'idle', streamError: null, error: null, state: null, frame: null, dialog: null };
+    function createLiveClient(initialSessionId) {
+      let sessionId = typeof initialSessionId === 'string' && initialSessionId.trim() ? initialSessionId.trim() : null;
+      let snapshot = { stream: 'idle', phase: 'idle', streamError: null, error: null, state: null, frame: null, dialog: null, target: null };
       const listeners = new Set();
       let controller = null;
       let retryTimer = null;
@@ -504,6 +556,10 @@ window.__ModuleLoader__.load({
 
       function applyMessage(message) {
         if (!message || typeof message !== 'object') return;
+        if (message.type === 'target') {
+          emit({ target: message.target || null });
+          return;
+        }
         if (message.type === 'snapshot') {
           emit({
             phase: message.phase || 'idle',
@@ -569,7 +625,8 @@ window.__ModuleLoader__.load({
         emit({ stream: attempt > 0 ? 'reconnecting' : 'connecting', streamError: null });
         let response;
         try {
-          response = await fetch(apiPath('/dsh-egolite/events'), {
+          const query = sessionId ? `?session=${encodeURIComponent(sessionId)}` : '';
+          response = await fetch(apiPath('/dsh-egolite/events') + query, {
             signal: ctrl.signal,
             cache: 'no-store',
             headers: { accept: 'application/x-ndjson' },
@@ -622,7 +679,7 @@ window.__ModuleLoader__.load({
           method: 'POST',
           cache: 'no-store',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(sessionId && payload && payload.sessionId === undefined ? { ...payload, sessionId } : payload),
         });
         let body = null;
         try { body = await response.json(); } catch { /* ignore */ }
@@ -633,6 +690,38 @@ window.__ModuleLoader__.load({
       }
 
       async function requestAction(action) { return await postAction({ action }); }
+
+      /** Read the Ego task-space catalog together with this session's current target. */
+      async function loadSpaces(refresh = false) {
+        const query = new URLSearchParams();
+        if (sessionId) query.set('session', sessionId);
+        if (refresh) query.set('refresh', '1');
+        const suffix = query.toString() ? `?${query.toString()}` : '';
+        const response = await fetch(apiPath('/dsh-egolite/spaces') + suffix, {
+          cache: 'no-store',
+          headers: { accept: 'application/json' },
+        });
+        let body = null;
+        try { body = await response.json(); } catch { /* ignore */ }
+        if (!response.ok) throw new Error(body?.error || `Request failed (HTTP ${response.status})`);
+        if (body?.target) emit({ target: body.target });
+        return body;
+      }
+
+      /**
+       * Bind this DSH session's workspace to an Ego task space ('' = default).
+       * The host ends this session's event stream when the mapping changes, so
+       * reconnect right away to stream the newly mapped task space.
+       */
+      async function setSpace(spaceName) {
+        const body = await postAction({ action: 'map', spaceName: spaceName || '' });
+        if (body?.target) emit({ target: body.target });
+        if (!disposed) {
+          emit({ phase: 'idle', error: null, state: null, frame: null, dialog: null });
+          if (listeners.size > 0) void connect();
+        }
+        return body;
+      }
 
       async function reloadPage() { return await requestAction('reload'); }
 
@@ -712,7 +801,7 @@ window.__ModuleLoader__.load({
         listeners.clear();
       }
 
-      return { subscribe, getSnapshot, reloadPage, reconnect, command, sendInput, dispose };
+      return { subscribe, getSnapshot, reloadPage, reconnect, command, sendInput, loadSpaces, setSpace, dispose };
     }
 
     function deriveStatus(snap) {
@@ -798,6 +887,10 @@ window.__ModuleLoader__.load({
       const [dialogInput, setDialogInput] = useState('');
       const [helpOpen, setHelpOpen] = useState(false);
       const [framePx, setFramePx] = useState(null);
+      const [spaces, setSpaces] = useState({ loading: true, items: null, error: null, bindings: [] });
+      const [spacePending, setSpacePending] = useState(null);
+      const [spaceBusy, setSpaceBusy] = useState(false);
+      const [spaceError, setSpaceError] = useState(null);
       const mountedRef = useRef(true);
       const hintTimer = useRef(null);
       const bodyRef = useRef(null);
@@ -815,6 +908,7 @@ window.__ModuleLoader__.load({
       const rootRef = useRef(null);
       const dialogTitleId = useId();
       const dialogDescId = useId();
+      const spaceSelectId = useId();
 
       useEffect(() => () => {
         mountedRef.current = false;
@@ -825,6 +919,22 @@ window.__ModuleLoader__.load({
         const timer = setTimeout(() => { if (mountedRef.current) setActionError(null); }, 6000);
         return () => clearTimeout(timer);
       }, [actionError]);
+      useEffect(() => {
+        let cancelled = false;
+        live.loadSpaces(false).then((body) => {
+          if (cancelled || !mountedRef.current) return;
+          setSpaces({
+            loading: false,
+            items: Array.isArray(body?.spaces) ? body.spaces : null,
+            error: body?.error || null,
+            bindings: Array.isArray(body?.bindings) ? body.bindings : [],
+          });
+        }).catch((error) => {
+          if (cancelled || !mountedRef.current) return;
+          setSpaces({ loading: false, items: null, error: messageOf(error), bindings: [] });
+        });
+        return () => { cancelled = true; };
+      }, [live]);
 
       const status = deriveStatus(snap);
       const info = snap.state?.info || null;
@@ -978,6 +1088,52 @@ window.__ModuleLoader__.load({
           if (mountedRef.current) setActionError(`${t('error.reconnectFailed')}: ${messageOf(error)}`);
         } finally {
           if (mountedRef.current) setBusy(null);
+        }
+      };
+
+      const changeSpace = async (value) => {
+        if (spaceBusy || !target) return;
+        const next = value && value !== defaultSpace ? value : '';
+        if (next === (spaceMapped || '')) {
+          setSpacePending(null);
+          return;
+        }
+        setSpacePending(value);
+        setSpaceBusy(true);
+        setSpaceError(null);
+        try {
+          const body = await live.setSpace(next);
+          if (!mountedRef.current) return;
+          if (Array.isArray(body?.bindings)) {
+            setSpaces((previous) => ({ ...previous, bindings: body.bindings }));
+          }
+          setAddressEditing(false);
+          try { keyInputRef.current?.blur(); } catch { /* ignore */ }
+        } catch (error) {
+          if (mountedRef.current) setSpaceError(`${t('space.error')}: ${messageOf(error)}`);
+        } finally {
+          if (mountedRef.current) {
+            setSpacePending(null);
+            setSpaceBusy(false);
+          }
+        }
+      };
+
+      const refreshSpaces = async () => {
+        if (spaces.loading || spaceBusy) return;
+        setSpaces((previous) => ({ ...previous, loading: true }));
+        setSpaceError(null);
+        try {
+          const body = await live.loadSpaces(true);
+          if (!mountedRef.current) return;
+          setSpaces({
+            loading: false,
+            items: Array.isArray(body?.spaces) ? body.spaces : null,
+            error: body?.error || null,
+            bindings: Array.isArray(body?.bindings) ? body.bindings : [],
+          });
+        } catch (error) {
+          if (mountedRef.current) setSpaces((previous) => ({ ...previous, loading: false, error: messageOf(error) }));
         }
       };
 
@@ -1340,7 +1496,40 @@ window.__ModuleLoader__.load({
       const tabCount = tabs.length
         ? (tabs.length === 1 ? t('tabs.one') : fill(t('tabs.many'), { n: tabs.length }))
         : '';
-      const metaText = [t('footer.sharedLabel'), tabMeta, tabCount].filter(Boolean).join(' · ');
+      const target = snap.target || null;
+      const defaultSpace = target?.defaultSpace || '';
+      const effectiveSpace = target?.effective || snap.state?.spaceName || '';
+      const spaceMapped = target?.mapped || '';
+      const spaceOptions = [];
+      const seenSpaces = new Set(defaultSpace ? [defaultSpace] : []);
+      for (const space of spaces.items || []) {
+        const name = typeof space?.name === 'string' ? space.name : '';
+        if (!name || seenSpaces.has(name)) continue;
+        seenSpaces.add(name);
+        const agentOwned = space.ownership === 'agent';
+        const ownership = agentOwned ? '' : ` · ${t(space.ownership === 'user' ? 'space.ownership.user' : 'space.ownership.other')}`;
+        spaceOptions.push(h('option', {
+          key: `egolite-space:${space.id ?? name}:${name}`, value: name, disabled: !agentOwned,
+        }, `${name}${ownership}`));
+      }
+      if (spaceMapped && !seenSpaces.has(spaceMapped)) {
+        seenSpaces.add(spaceMapped);
+        spaceOptions.push(h('option', { key: `egolite-space-extra:${spaceMapped}`, value: spaceMapped }, `${spaceMapped} · ${t('space.missing')}`));
+      }
+      if (spacePending && !seenSpaces.has(spacePending)) {
+        spaceOptions.push(h('option', { key: `egolite-space-pending:${spacePending}`, value: spacePending }, spacePending));
+      }
+      const spaceValue = spacePending !== null ? spacePending
+        : (spaceMapped && spaceMapped !== defaultSpace ? spaceMapped : '');
+      const otherUsers = effectiveSpace
+        ? (spaces.bindings || []).filter((item) => item && item.spaceName === effectiveSpace && item.key !== target?.key).length
+        : 0;
+      const spaceNotice = spaceError ? { error: true, text: spaceError }
+        : spaces.error ? { error: false, text: `${t('space.listError')}: ${spaces.error}` }
+          : target && !target.workspace ? { error: false, text: t('space.sessionOnly') }
+            : otherUsers > 0 ? { error: false, text: fill(t('space.shared'), { n: otherUsers }) } : null;
+      const spaceMeta = effectiveSpace ? fill(t('footer.space'), { space: effectiveSpace }) : '';
+      const metaText = [spaceMeta, tabMeta, tabCount].filter(Boolean).join(' · ');
 
       let body;
       if (showError) {
@@ -1462,6 +1651,26 @@ window.__ModuleLoader__.load({
             }, busy === 'reconnect'
               ? h('span', { className: 'egolite-spinner', style: { width: '12px', height: '12px', borderWidth: '1.5px' } })
               : h(ReconnectIcon)))),
+        h('div', { className: 'egolite-spacerow' },
+          h('label', { className: 'egolite-space-label', htmlFor: spaceSelectId }, t('space.label')),
+          h('select', {
+            id: spaceSelectId, className: 'egolite-space-select',
+            value: spaceValue, 'aria-label': t('space.aria'), title: t('space.hint'),
+            disabled: !target || spaceBusy,
+            onChange: (event) => { void changeSpace(event.currentTarget.value); },
+          },
+            h('option', { value: '' }, defaultSpace ? fill(t('space.default'), { space: defaultSpace }) : t('space.defaultEmpty')),
+            spaceOptions),
+          spaceBusy || spaces.loading
+            ? h('span', {
+                className: 'egolite-icon-button', role: 'status',
+                title: spaceBusy ? t('space.switching') : t('space.loading'), 'aria-label': spaceBusy ? t('space.switching') : t('space.loading'),
+              }, h('span', { className: 'egolite-spinner', style: { width: '12px', height: '12px', borderWidth: '1.5px' } }))
+            : h('button', {
+                type: 'button', className: 'egolite-icon-button', title: t('space.refresh'), 'aria-label': t('space.refresh'),
+                disabled: !target, onClick: () => { void refreshSpaces(); },
+              }, h(ReloadIcon))),
+        spaceNotice ? h('div', { className: `egolite-space-note${spaceNotice.error ? ' is-error' : ''}`, role: spaceNotice.error ? 'alert' : 'note' }, spaceNotice.text) : null,
         embed
           ? h('form', { className: 'egolite-address-row', onSubmit: submitAddress },
               h('button', {
@@ -1571,7 +1780,7 @@ window.__ModuleLoader__.load({
             h('p', { className: 'egolite-help-note' }, t('help.note')))) : null,
         h('div', { className: 'egolite-footer' },
           h('span', { className: 'egolite-footer-note', title: embed ? t('embed.note.tip') : t('mirror.note') }, embed ? t('embed.note') : t('mirror.note')),
-          h('span', { className: 'egolite-footer-meta', title: embed ? t('footer.sharedTip.embed') : t('footer.sharedTip') }, metaText)));
+          h('span', { className: 'egolite-footer-meta', title: t('footer.spaceTip') }, metaText)));
     }
 
     function EgoTitle(props) {
@@ -1585,7 +1794,18 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs'],
       apply(ctx) {
         const t = ctx.locale.bind(NAMESPACE);
-        const live = createLiveClient();
+        // One live client per DSH Session: retained sidebar panes for different
+        // Sessions stay open at once, and each streams its own task space.
+        const liveClients = new Map();
+        const liveFor = (sessionId) => {
+          const key = typeof sessionId === 'string' ? sessionId.trim() : '';
+          let client = liveClients.get(key);
+          if (!client) {
+            client = createLiveClient(key || null);
+            liveClients.set(key, client);
+          }
+          return client;
+        };
 
         ctx.effect(() => ctx.locale.register(NAMESPACE, { en, zh }), 'egolite: locale');
 
@@ -1605,7 +1825,8 @@ window.__ModuleLoader__.load({
 
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab', key: TAB_ID, locale: NAMESPACE,
-          inject: () => ({ live, translate: t }),
+          // Session-scoped slot: the runtime passes the SessionId to inject.
+          inject: (sessionId) => ({ live: liveFor(sessionId), translate: t }),
         }, EgoPanel)), 'egolite: tab body');
 
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
@@ -1649,7 +1870,12 @@ window.__ModuleLoader__.load({
           };
         }, 'egolite: auto-open');
 
-        ctx.effect(() => () => live.dispose(), 'egolite: live client');
+        ctx.effect(() => () => {
+          for (const client of liveClients.values()) {
+            try { client.dispose(); } catch { /* ignore */ }
+          }
+          liveClients.clear();
+        }, 'egolite: live client');
       },
     };
   },

@@ -56,7 +56,7 @@
 | ![嵌入模式](docs/screenshots/hero-rightbar.jpg) | ![只读镜像模式](docs/screenshots/mirror.jpg) |
 | 直接在页面里点击、拖拽、滚轮、打字、按浏览器快捷键；地址栏、前进后退、标签页都在。 | 只显示实时画面，不接收鼠标键盘；页面交给 Agent 控制，点画面会提示只读。 |
 
-顶栏的 `嵌入模式` / `只读镜像` 一键切换（记住选择）。两种模式共享同一个 Ego 任务空间、当前页面和 `egolite` 工具。
+顶栏的 `嵌入模式` / `只读镜像` 一键切换（记住选择）。两种模式共享同一个 Ego 任务空间、当前页面和 `egolite` 工具；用哪个 Ego 任务空间由当前 DSH 工作区的映射决定（见下方[「按工作区选择 Ego 任务空间」](#按工作区选择-ego-任务空间)）。
 
 ### 嵌入模式
 
@@ -90,7 +90,7 @@
 
 ### Agent 工具：`egolite`
 
-插件同时注册 `egolite` 工具，操作的就是你右侧看到的那个 Ego 页面，不存在“Agent 的页面”和“你的页面”两份：
+插件同时注册 `egolite` 工具，操作的就是你右侧看到的那个 Ego 页面，不存在“Agent 的页面”和“你的页面”两份。工具调用会按**发起调用的 Session 所属的 DSH 工作区**自动路由到该工作区映射的 Ego 任务空间；未映射的工作区使用默认任务空间 `taskSpaceName`（未关联工作区的子代理 / 分叉会话跟随其父会话的映射）：
 
 `navigate` · `snapshot` · `click` · `fill` · `select` · `press` · `type` · `hover` · `scroll` · `evaluate` · `wait_for` · `screenshot` · `tabs` / `new_tab` / `select_tab` / `close_tab` · `back` / `forward` / `reload` · `accept_dialog` / `dismiss_dialog` · `get_info`
 
@@ -130,13 +130,25 @@
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `taskSpaceName` | `DSH Ego Lite` | Ego Lite 任务空间名。所有 DSH 会话共享它和当前页；请不要与用户已有的空间重名。 |
+| `taskSpaceName` | `DSH Ego Lite` | 默认 Ego Lite 任务空间名，也是未映射工作区的回退值；插件启动时会预连接它。各工作区可在面板顶部选择独立的任务空间（见下节），不需要改这里。 |
 | `autoStart` | `true` | 加载插件就启动桥接并接上任务空间。 |
 | `frameQuality` | `92` | JPEG 质量，30–95。清晰度/带宽的第一旋钮。 |
 | `frameMaxWidth` / `frameMaxHeight` | `3200` / `2000` | CDP 帧最大尺寸，320–3840 / 240–2160。实际输出取 Ego 页面原生设备像素与上限的较小值；当前窗口为 2561×1203。 |
 | `frameIntervalMs` | `90` | 帧最小间隔（毫秒），50–1000；默认约 10–11 fps。 |
 
 注意：这些数字是**设备像素**（当前 Ego 窗口 1.5× DPR）；改小会降低清晰度，但也能减轻 CPU / 本机回环流压力。清晰度问题排查时先看顶栏的 `HD/SD 宽×高` 徽标。
+
+## 按工作区选择 Ego 任务空间
+
+默认情况下所有 DSH 工作区共享配置的 `taskSpaceName`。如果想让不同项目各自浏览、互不干扰，可以让**每个 DSH 工作区绑定自己的 Ego 任务空间**：
+
+1. 在 Ego Lite 侧栏面板顶部的 **任务空间** 下拉框里，选择该工作区要使用的 Agent 任务空间。列表来自本机 Ego Lite 的 `listTaskSpaces()`；用户自有的任务空间会标注 `用户空间` 并禁用（`egolite` 桥只能驱动 Agent 任务空间）。
+2. 选择立即生效：面板会断开并重连到新任务空间，之后该工作区的 `egolite` 工具调用、地址栏、标签页、输入都会发给同一个新空间。同一 DSH 工作区里的其他 Session 跟随该工作区的映射；未关联工作区的 Session 会使用会话级映射（面板会提示「此会话尚未关联到 DSH 工作区…」）。
+3. 选回 `默认 · <taskSpaceName>` 即取消该工作区的绑定。下拉框旁的刷新按钮可重新读取 Ego 的空间列表；如果之前映射的空间在 Ego 里被删除了，会显示 `… · Ego 中未找到`。
+
+映射按 **DSH 工作区 id**（而不是会话 id）持久化在 profile 的 `plugins-data/dsh-plugin-egolite/task-spaces.json`（可用环境变量 `EGOLITE_DATA_DIR` 覆盖目录），格式为 `{ version, updatedAt, mappings: { "workspace:<id>": { "spaceName": "…" } } }`；插件重启、DSH 重启后仍然有效。插件为每个被用到的任务空间各起一个独立的 `ego-browser nodejs` 桥接进程（各自的页面、标签栏、当前页、弹窗和画面流），所以两个工作区不会互相抢页面或切标签。
+
+相关 HTTP 接口（仅本机、走 DSH 自带鉴权）：`GET /dsh-egolite/spaces?session=<id>` 返回空间目录、当前映射目标与已用绑定；`POST /dsh-egolite/action` 传 `{ "action": "map", "sessionId": "<id>", "spaceName": "<名称>" }` 设置映射（传空字符串或默认空间名即取消绑定）。非默认空间会先用最新的 Ego 目录校验存在且为 Agent 所有。
 
 ## 关于 ego(lite)
 
@@ -158,10 +170,10 @@ DSH Desktop / Web UI
           │  SSE /dsh-egolite/events      POST /dsh-egolite/action
           ▼
 DSH Host 插件 index.js
-   ├─ egolite 工具（snapshot/click/…）
-   └─ EgoBridge（127.0.0.1 随机端口 + 随机 token，NDJSON）
+   ├─ egolite 工具（snapshot/click/…）→ BridgeManager：按 Session → DSH 工作区 → 映射的任务空间
+   └─ EgoBridge × N（每个任务空间一个；127.0.0.1 随机端口 + 随机 token，NDJSON）
           ▼
-ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页）
+ego-browser nodejs  →  bridge.mjs（各自的任务空间、各自的选中页）
           ├─ Page.startScreencast → JPEG 帧
           ├─ Input.dispatchMouseEvent / dispatchKeyEvent / insertText
           ├─ Page.getNavigationHistory / Page.javascriptDialogOpening
@@ -172,12 +184,13 @@ ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页
 - 画面帧尺寸取 CDP 的 `metadata.deviceWidth/Height`（CSS px）做坐标映射；输入坐标用 `object-fit: contain` 的布局换算到页面 CSS 像素。帧本身可以是设备像素（更大），映射仍按 CSS px，所以显示与点击都准。
 - 输入在客户端按 12 ms 合批并合并连续 `mouseMove`；快捷键在面板 scope 处理（地址栏、键盘代理、标签/模式按钮都会走统一入口）。
 - 插件停用会结束桥接并释放连接；Ego 里的任务空间 / 标签页保留，重新启用后可继续。重连会保留任务空间并替换工作进程，不切页面。
+- 映射关系只保存在插件自己的 `task-spaces.json` 里，不写 `cordis.patch.yml`，所以切换任务空间不会触发插件重载或重启 DSH。不同工作区绑定同一个 Ego 任务空间时仍会共享该空间（面板会提示另有几个映射也在使用此空间）。
 
 ## 已知限制与数据边界
 
 - **不是完整浏览器窗口的自绘替代**：CDP 画面内没有原生右键菜单、原生 `<select>` 下拉、文件选择器、下载栏、打印对话框等浏览器窗口 UI；需要它们时请切到 Ego Lite 窗口，或让 Agent 用 `egolite select` 等动作。`beforeunload` 等原生提示可能只表现为拦截/放行。
 - **不是屏录**：90 ms 间隔的 JPEG 帧流，约 10 fps；操作和打字会实时反映，但视频/动画不如 Ego 窗口流畅。大页面高分辨率 + q92 会增加 CPU 与本机数据量；可以调低配置。
-- **共享一个页面**：所有 DSH 会话共享同一个 Ego Lite 任务空间和当前选中页（底栏 `所有会话共享 · 页面 pN · N 个标签页`）。多个会话时请先确认当前页。
+- **默认共享一个页面**：同一个 DSH 工作区内的所有 Session 共享该工作区映射的 Ego Lite 任务空间和当前选中页；未映射的工作区都回退到 `taskSpaceName`，因此多个未映射工作区仍会共享它。只有一个 Session 时无需映射；需要隔离时，在每个工作区的面板顶部选择不同的 Ego 任务空间即可。
 - **数据路径**：画面帧和状态只在 DSH Host ↔ 本机 Ego bridge 之间走 127.0.0.1 回环；DSH 会话里的 Agent `egolite snapshot/evaluate` 会把页面内容交给它所使用的模型（这是 Agent 能力本身）。不要把它当“所有数据永不出本机”的承诺。
 - **登录态**：复用你在本机 Ego Lite Profile 中已经登录、已授权的站点会话；不会绕过 CAPTCHA、2FA 或站点权限，也不能保证每个站点都保持登录。
 - **可访问性**：远程页面以图像显示，屏幕阅读器不能直接读网页 DOM；需要文本/结构时用 `egolite snapshot` 让 Agent 返回。对话框有标题/描述、`aria-modal`、Tab 焦点循环；标签栏是按钮 + `aria-current`（未实现完整 ARIA tabs 键盘模式）。暗色主题、极窄侧栏做了基础容器查询，但未逐一视觉回归。
@@ -187,6 +200,7 @@ ego-browser nodejs  →  bridge.mjs（同一个任务空间、同一个选中页
 
 - 改动后将源码目录重新加载；`node --check index.js bridge.mjs client.js`、`JSON.parse` 校验 locale/package。发布包用 `npm pack --dry-run` 核对 `files`；发布到 npm 用 `npm stage publish` 提交暂存版本，再由维护者在 npmjs.com 的 **Staged Packages** 页面（或 `npm stage approve <id>`）完成 2FA 批准（`publishConfig.registry` 已指向 npmjs.org）。
 - 真实端到端验证过的操作：指针坐标映射、拖拽、滚轮、真实键盘输入（hello/Backspace/Enter/Space）、地址栏导航、链接跳转、前进/后退、创建/切换/关闭标签、target=_blank 自动跟随、alert/prompt 接受与输入、模式切换、地址提交后焦点回到页面、`Ctrl+L` 地址栏聚焦、插件重载后状态恢复。
+- 工作区映射的验证：Host 侧用假的 `workspaceRegistry` 与临时数据目录跑过路由、持久化（`task-spaces.json`）、校验、SSE 清理与目录刷新；另用真实的 `ego-browser` 进程做端到端验证：两个工作区分别绑定到两个真实的 Agent 任务空间后，`egolite` 工具在同一时刻各自看到自己的页面，互不切页；同一工作区的另一个 Session 跟随映射；子 Agent 继承父会话所在工作区的映射；改绑后该工作区的其他 SSE 连接被关闭并切到新空间，其他工作区的连接不受影响。测试所用的临时任务空间在结束后已关闭。侧栏面板的下拉框另用无头渲染（真实 `client.js` 挂到假的 DSH slot 宿主 + mock 的 `/events`、`/spaces`、`/action` 响应）验证过：列表标注/禁用用户空间、默认选中、切换后 POST `map` 并重连事件流、选回默认发送空 `spaceName`；尚未在真实 GUI 里逐个点击验证。
 - 基础 UI 审查做过一次（独立 reviewer）并按意见修复了可发现性/焦点/加载反馈/对话框无障碍/标签语义等问题；分享截图统一用演示页，不包含私人账号内容。
 
 ## Credit & license

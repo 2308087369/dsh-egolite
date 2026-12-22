@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.4.0] — 2026-12-22
+
+The “one Ego task space per DSH workspace” release.
+
+### Added
+
+- **Per-workspace Ego task-space mapping.** A task-space picker now sits at the top of the Ego Lite sidebar panel. It lists the agent-owned spaces reported by the local Ego Lite (`listTaskSpaces()`), marks user-owned spaces as unavailable, and lets each DSH workspace bind itself to one of them. The choice is stored in `task-spaces.json` under the profile's `plugins-data/dsh-plugin-egolite/` directory (or `EGOLITE_DATA_DIR`), keyed by the durable workspace id, and survives plugin restarts and DSH restarts.
+- **`egolite` tool routes by DSH workspace.** The tool derives the calling Session from the run context, resolves its DSH workspace through the `workspaceRegistry` service, and sends the command to the Ego bridge bound to that workspace's chosen task space. Subagent / forked Sessions that are not attached to a workspace inherit the workspace mapping of their direct parent Session, so they keep browsing where the conversation is browsing.
+- **One independent bridge per task space.** Each mapped space gets its own supervised `ego-browser nodejs` worker with its own page, tab strip, selected page, screencast, dialog state and artifact directory, so two workspaces no longer share or disturb each other's page.
+- **Session / workspace controls in the panel.** Reload, reconnect, address navigation, tab actions, raw input and wake-ups from the UI are routed to the same bridge as the tool; switching the mapping reconnects that panel (and every open panel of the same workspace) to the new task space. Sessions not attached to any DSH workspace get a session-scoped binding and a note in the panel.
+- `GET /dsh-egolite/spaces` returns the live Ego space catalog, the current target and the current bindings; `POST /dsh-egolite/action` with `{ action: 'map', spaceName }` sets or clears (empty name or the configured default) the mapping. Mapping a non-default space is validated against a fresh Ego catalog and refused when the space is missing or not agent-owned.
+- New locale strings (en / zh) for the picker, statuses and notes; `package.json`, locale descriptions, README and this changelog describe the multi-space behaviour.
+
+### Changed
+
+- `taskSpaceName` is now the **default** and fallback task space, and the first space bound at startup; it is no longer the only space the plugin can use. Existing configurations keep working unchanged: without any mapping every workspace still shares `taskSpaceName`.
+- Panel footer shows `Task space <name>` instead of `Shared across sessions`; a note appears when another mapping uses the same task space.
+
+### Fixed
+
+- A workspace mapping change closes the SSE streams of all Sessions attached to that workspace, not just the Session that made the change, so every open panel reconnects to the newly selected space.
+- Background bridge startup no longer attaches a rejection handler before the server/child setup can fail, avoiding a duplicate unhandled-rejection path when startup throws synchronously.
+
 ## [1.3.0] — 2026-12-21
 
 The “publish under an npm-accepted package name” release.
