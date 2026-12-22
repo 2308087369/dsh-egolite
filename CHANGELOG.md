@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.1] — 2026-12-22
+
+The “two clean rows and a visible agent” release.
+
+### Changed
+
+- **Two-row panel chrome.** Everything above the page now fits in two 42 px rows: the first holds the Ego Lite mark, connection status, page title, resolution badge, the `嵌入` / `只读` segmented switch, the task-space picker and quiet icon buttons (agent effect, shortcuts, reload, reconnect); the second holds back / forward, the address bar and tabs. The footer, the first-run hint strip, the explanatory notes and the task-space warning strip are gone. Secondary items (title, resolution, brand name, status text) drop out progressively as the sidebar narrows so the mode switch and actions always fit.
+- **Agent-in-control effect.** While the `egolite` tool is running, the page stage shows a slowly orbiting gradient border, a breathing soft glow, a light sweep and a floating `Agent 正在操作` pill naming the current tool action; the status pill switches to the same agent tone. The effect lingers briefly after the tool returns so quick sequences do not flicker, and follows the latest tool action.
+- **Hideable.** A star button in the first row turns the effect off and on at any time; the preference is remembered in the browser (`dsh-egolite.agentFx.v1`, on by default). With it off the status shows the plain connection state again. `prefers-reduced-motion` collapses the moving parts to a static outline.
+- **Polish.** Sliding mode thumb, hover/press feedback on icon buttons, animated progress bar and empty state, entrance transitions for alerts, dialogs and the shortcuts popover, tighter spacing, refreshed task-space combobox with icon and focus ring, and reworked tab chips that shrink before overflowing. All copy for the chrome is shorter; tooltips still explain each icon.
+
+### Added
+
+- `EgoBridge` emits `activity` events over the existing event stream (`{ id, action, at, busy }`), derived from the tool request path, and the panel renders the effect from them. No protocol change is needed in `bridge.mjs`.
+- README section “界面与 Agent 受控特效”.
+
 ## [1.4.0] — 2026-12-22
 
 The “one Ego task space per DSH workspace” release.

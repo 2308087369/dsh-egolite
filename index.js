@@ -21,6 +21,8 @@ const PROTOCOL_VERSION = 1;
 const DEFAULT_SPACE = 'DSH Ego Lite';
 const SPACE_NAME_MAX = 120;
 const SPACE_CATALOG_TTL_MS = 4000;
+/** How long the "agent operating" effect lingers after a tool call settles. */
+const ACTIVITY_LINGER_MS = 3500;
 
 export const name = 'dsh-egolite';
 export const inject = ['webServer', 'tools'];
@@ -310,6 +312,13 @@ class EgoBridge {
     this.restartTimer = null;
     this.stderr = '';
     this.frameCount = 0;
+    // Agent-activity signal for the panel's "controlled by agent" effect.
+    // `activity` is the newest egolite tool call on this bridge:
+    // { id, action, at, busy }. It is broadcast as it starts, as it settles,
+    // and once more when the post-call linger expires.
+    this.activity = null;
+    this.activityClearTimer = null;
+    this.nextActivityId = 1;
   }
 
   /** Current snapshot for a UI subscriber or the tool. */
@@ -321,6 +330,7 @@ class EgoBridge {
       frame: this.latestFrame ? { seq: this.latestFrame.seq, data: this.latestFrame.data, width: this.latestFrame.width, height: this.latestFrame.height, ts: this.latestFrame.ts } : null,
       dialog: this.dialog,
       autoStart: this.config.autoStart,
+      activity: this.activity ? { ...this.activity } : null,
     };
   }
 
@@ -369,6 +379,41 @@ class EgoBridge {
     try { sub.res.end(); } catch { /* already closed */ }
   }
 
+  beginAgentActivity(action) {
+    if (this.activityClearTimer) { clearTimeout(this.activityClearTimer); this.activityClearTimer = null; }
+    const id = this.nextActivityId++;
+    this.activity = { id, action: String(action || ''), at: Date.now(), busy: true };
+    this.broadcast({ type: 'activity', activity: this.activity });
+    return id;
+  }
+
+  pulseAgentActivity(id, action) {
+    if (!this.activity || this.activity.id !== id || !this.activity.busy || !action) return;
+    this.activity = { ...this.activity, action: String(action), at: Date.now() };
+    this.broadcast({ type: 'activity', activity: this.activity });
+  }
+
+  endAgentActivity(id) {
+    if (!this.activity || this.activity.id !== id) return;
+    this.activity = { ...this.activity, busy: false, at: Date.now() };
+    this.broadcast({ type: 'activity', activity: this.activity });
+    if (this.activityClearTimer) clearTimeout(this.activityClearTimer);
+    this.activityClearTimer = setTimeout(() => {
+      this.activityClearTimer = null;
+      if (!this.activity || this.activity.id !== id || this.activity.busy) return;
+      this.activity = null;
+      this.broadcast({ type: 'activity', activity: null });
+    }, ACTIVITY_LINGER_MS);
+    this.activityClearTimer.unref?.();
+  }
+
+  resetActivity() {
+    if (this.activityClearTimer) { clearTimeout(this.activityClearTimer); this.activityClearTimer = null; }
+    if (!this.activity) return;
+    this.activity = null;
+    this.broadcast({ type: 'activity', activity: null });
+  }
+
   async start() {
     if (this.disposed) throw new Error('The Ego Lite bridge is disposed.');
     if (this.phase === 'live' && this.readyPromise) return this.readyPromise;
@@ -378,6 +423,7 @@ class EgoBridge {
     this.error = null;
     this.dialog = null;
     this.helloSeen = false;
+    this.resetActivity();
     this.buffer = '';
     this.stderr = '';
     this.startedAt = Date.now();
@@ -609,7 +655,7 @@ class EgoBridge {
     try { return this.socket.write(JSON.stringify(message) + '\n'); } catch { return false; }
   }
 
-  async request(action, args = {}, timeoutMs = 60000) {
+  async request(action, args = {}, timeoutMs = 60000, onSend = null) {
     if (this.phase === 'idle' || this.phase === 'error' || !this.readyPromise) {
       await this.start();
     } else if (this.phase === 'starting') {
@@ -617,6 +663,7 @@ class EgoBridge {
     }
     if (this.phase !== 'live') throw new Error(this.error?.message || 'Ego Lite is not connected.');
     const id = this.nextRequestId++;
+    try { onSend?.(action); } catch { /* progress signal only */ }
     return await new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
@@ -638,6 +685,7 @@ class EgoBridge {
     this.phase = 'error';
     this.error = info;
     this.dialog = null;
+    this.resetActivity();
     if (this.helloTimeout) { clearTimeout(this.helloTimeout); this.helloTimeout = null; }
     for (const [, pending] of this.pending) {
       clearTimeout(pending.timer);
@@ -680,6 +728,7 @@ class EgoBridge {
     this.helloSeen = false;
     this.error = null;
     this.dialog = null;
+    this.resetActivity();
     this.stderr = '';
     if (this.socket) {
       const socket = this.socket;
@@ -697,6 +746,7 @@ class EgoBridge {
   async dispose() {
     this.disposed = true;
     this.clearRestart();
+    this.resetActivity();
     if (this.helloTimeout) { clearTimeout(this.helloTimeout); this.helloTimeout = null; }
     for (const [, pending] of this.pending) {
       clearTimeout(pending.timer);
@@ -932,7 +982,16 @@ function createTool(config, manager) {
       const sessionId = exec?.agent?.id ?? null;
       const parentSessionId = exec?.agent?.session?.header?.parentSession ?? null;
       const target = manager.targetFor(sessionId, parentSessionId);
-      return await target.bridge.request(action, rest, timeout);
+      // Every tool call lights up the panel's "agent operating" effect. The
+      // request the bridge sends carries the action so the badge can name it;
+      // the UI's own commands (address bar, tabs, mouse input) never do this.
+      const bridge = target.bridge;
+      const activityId = bridge.beginAgentActivity(action);
+      try {
+        return await bridge.request(action, rest, timeout, (sentAction) => bridge.pulseAgentActivity(activityId, sentAction));
+      } finally {
+        bridge.endAgentActivity(activityId);
+      }
     },
     isConcurrencySafe: () => false,
   };
