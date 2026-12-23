@@ -21,8 +21,15 @@ const PROTOCOL_VERSION = 1;
 const DEFAULT_SPACE = 'DSH Ego Lite';
 const SPACE_NAME_MAX = 120;
 const SPACE_CATALOG_TTL_MS = 4000;
-/** How long the "agent operating" effect lingers after a tool call settles. */
-const ACTIVITY_LINGER_MS = 3500;
+const TOOL_USE_ROUTE = `${ROUTE_BASE}/tool-use`;
+// Keep the agent-in-control effect on screen for five minutes after the last
+// actual egolite tool activity. A new call restarts the window; a human
+// takeover clears it immediately.
+const ACTIVITY_TTL_MS = 5 * 60 * 1000;
+const SHELL_WRAPPERS = new Set([
+  'then', 'do', 'else', 'elif', 'if', 'while', 'until', '!',
+  'env', 'time', 'nohup', 'command', 'exec', 'builtin',
+]);
 
 export const name = 'dsh-egolite';
 export const inject = ['webServer', 'tools'];
@@ -45,7 +52,6 @@ function resolveConfig(raw) {
     : DEFAULT_SPACE;
   return {
     taskSpaceName,
-    autoStart: input.autoStart !== false,
     frameQuality: integer(input.frameQuality, 92, 30, 95),
     frameMaxWidth: integer(input.frameMaxWidth, 3200, 320, 3840),
     frameMaxHeight: integer(input.frameMaxHeight, 2000, 240, 2160),
@@ -80,6 +86,177 @@ function safeError(error) {
     };
   }
   return { name: 'Error', message: String(error) };
+}
+
+/**
+ * Lex enough shell syntax to find commands in their command position without
+ * treating the same words inside quoted arguments as invocations. It covers
+ * PowerShell, cmd-style paths and POSIX shells: quotes, `#` comments, `&` as
+ * PowerShell's invocation operator, pipelines and command separators.
+ * `null` in the result marks a command boundary.
+ */
+function shellWords(source) {
+  const words = [];
+  let word = '';
+  let hasWord = false;
+  let quote = null;
+  const endWord = () => {
+    if (!hasWord) return;
+    words.push(word);
+    word = '';
+    hasWord = false;
+  };
+  const boundary = () => {
+    endWord();
+    if (words.at(-1) !== null) words.push(null);
+  };
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
+    if (quote) {
+      if (ch === quote) quote = null;
+      else if (quote === '"' && ch === '`' && i + 1 < source.length) {
+        // PowerShell's escape character inside a double-quoted string.
+        word += source[i + 1];
+        hasWord = true;
+        i += 1;
+      } else {
+        word += ch;
+        hasWord = true;
+      }
+      continue;
+    }
+    if (ch === '\r') {
+      if (source[i + 1] === '\n') continue;
+      boundary();
+      continue;
+    }
+    if (ch === '\n') {
+      boundary();
+      continue;
+    }
+    if (ch === ' ' || ch === '\t') {
+      endWord();
+      continue;
+    }
+    if (ch === '#' && !hasWord) {
+      while (i + 1 < source.length && source[i + 1] !== '\n' && source[i + 1] !== '\r') i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      hasWord = true;
+      continue;
+    }
+    if (ch === ';' || ch === '|' || ch === '(' || ch === ')' || ch === '{' || ch === '}') {
+      boundary();
+      if (ch === '|' && source[i + 1] === '|') i += 1;
+      continue;
+    }
+    if (ch === '&') {
+      if (source[i + 1] === '&') {
+        boundary();
+        i += 1;
+      } else if (hasWord) {
+        boundary();
+      }
+      // A leading `&` is PowerShell's invocation operator, not a boundary.
+      continue;
+    }
+    if (ch === '`') {
+      const next = source[i + 1];
+      if (next === '\n') {
+        i += 1;
+        continue;
+      }
+      if (next === '\r' && source[i + 2] === '\n') {
+        i += 2;
+        continue;
+      }
+      if (next !== undefined) {
+        word += next;
+        hasWord = true;
+        i += 1;
+      }
+      continue;
+    }
+    word += ch;
+    hasWord = true;
+  }
+  endWord();
+  return words;
+}
+
+function commandBasename(word) {
+  const normalized = String(word).replace(/\\/g, '/');
+  return normalized.slice(normalized.lastIndexOf('/') + 1).toLowerCase();
+}
+
+function isEnvironmentAssignment(word) {
+  return /^(?:\$env:)?[A-Za-z_][A-Za-z0-9_:]*=/i.test(word);
+}
+
+/**
+ * Recognize a direct `ego-browser nodejs …` / `ego-browser.exe nodejs …`
+ * invocation in a shell command's command position. Other CLI subcommands
+ * (`skill`, `import`, `upgrade`, help) do not control a page and are ignored.
+ */
+function directEgoBrowserCommand(source) {
+  if (typeof source !== 'string' || !/ego-browser(?:\.exe)?\b/i.test(source)) return null;
+  let atCommandStart = true;
+  let command = null;
+  let wrapper = false;
+  let wrapperOperand = false;
+  for (const word of shellWords(source)) {
+    if (word === null) {
+      atCommandStart = true;
+      command = null;
+      wrapper = false;
+      wrapperOperand = false;
+      continue;
+    }
+    if (!atCommandStart) {
+      if ((command === 'ego-browser' || command === 'ego-browser.exe') && word.toLowerCase() === 'nodejs') {
+        return 'ego-browser nodejs';
+      }
+      continue;
+    }
+    if (isEnvironmentAssignment(word)) continue;
+    const lower = commandBasename(word);
+    if (SHELL_WRAPPERS.has(lower)) {
+      wrapper = true;
+      continue;
+    }
+    if (wrapper && lower.startsWith('-')) continue;
+    if (lower === 'timeout') {
+      wrapper = true;
+      wrapperOperand = true;
+      continue;
+    }
+    if (wrapperOperand) {
+      wrapperOperand = false;
+      continue;
+    }
+    wrapper = false;
+    command = lower;
+    atCommandStart = false;
+  }
+  return null;
+}
+
+function directEgoBrowserToolUse(exec) {
+  if (!exec || exec.name === TOOL_NAME) return null;
+  const args = exec.arguments;
+  if (!args || typeof args !== 'object') return null;
+  const commands = [];
+  if (typeof args.command === 'string') commands.push(args.command);
+  if (typeof args.cmd === 'string') commands.push(args.cmd);
+  // DSH's persistent terminals execute the text when Enter is submitted.
+  if (exec.name === 'terminal_send' && args.submit !== false && typeof args.text === 'string') commands.push(args.text);
+  for (const command of commands) {
+    const action = directEgoBrowserCommand(command);
+    if (action) return action;
+  }
+  return null;
 }
 
 function resolveEgoCli() {
@@ -314,11 +491,13 @@ class EgoBridge {
     this.frameCount = 0;
     // Agent-activity signal for the panel's "controlled by agent" effect.
     // `activity` is the newest egolite tool call on this bridge:
-    // { id, action, at, busy }. It is broadcast as it starts, as it settles,
-    // and once more when the post-call linger expires.
+    // { id, action, at, busy }. It expires ACTIVITY_TTL_MS after the last
+    // tool call started, whether that call has settled or is still running.
+    // A new call restarts the window; a human takeover, restart or disposal
+    // clears it immediately.
     this.activity = null;
-    this.activityClearTimer = null;
     this.nextActivityId = 1;
+    this.activityExpiryTimer = null;
   }
 
   /** Current snapshot for a UI subscriber or the tool. */
@@ -329,7 +508,6 @@ class EgoBridge {
       state: this.state,
       frame: this.latestFrame ? { seq: this.latestFrame.seq, data: this.latestFrame.data, width: this.latestFrame.width, height: this.latestFrame.height, ts: this.latestFrame.ts } : null,
       dialog: this.dialog,
-      autoStart: this.config.autoStart,
       activity: this.activity ? { ...this.activity } : null,
     };
   }
@@ -380,9 +558,10 @@ class EgoBridge {
   }
 
   beginAgentActivity(action) {
-    if (this.activityClearTimer) { clearTimeout(this.activityClearTimer); this.activityClearTimer = null; }
     const id = this.nextActivityId++;
+    this.clearActivityExpiry();
     this.activity = { id, action: String(action || ''), at: Date.now(), busy: true };
+    this.scheduleActivityExpiry(id);
     this.broadcast({ type: 'activity', activity: this.activity });
     return id;
   }
@@ -397,21 +576,48 @@ class EgoBridge {
     if (!this.activity || this.activity.id !== id) return;
     this.activity = { ...this.activity, busy: false, at: Date.now() };
     this.broadcast({ type: 'activity', activity: this.activity });
-    if (this.activityClearTimer) clearTimeout(this.activityClearTimer);
-    this.activityClearTimer = setTimeout(() => {
-      this.activityClearTimer = null;
-      if (!this.activity || this.activity.id !== id || this.activity.busy) return;
+  }
+
+  clearActivityExpiry() {
+    if (!this.activityExpiryTimer) return;
+    clearTimeout(this.activityExpiryTimer);
+    this.activityExpiryTimer = null;
+  }
+
+  /** Start the five-minute no-new-call window when a tool call begins. */
+  scheduleActivityExpiry(id) {
+    this.clearActivityExpiry();
+    if (!this.activity || this.activity.id !== id) return;
+    this.activityExpiryTimer = setTimeout(() => {
+      this.activityExpiryTimer = null;
+      if (!this.activity || this.activity.id !== id) return;
       this.activity = null;
       this.broadcast({ type: 'activity', activity: null });
-    }, ACTIVITY_LINGER_MS);
-    this.activityClearTimer.unref?.();
+      this.logger.debug?.('egolite: agent activity expired after five minutes without a new tool call.');
+    }, ACTIVITY_TTL_MS);
+    this.activityExpiryTimer.unref?.();
   }
 
   resetActivity() {
-    if (this.activityClearTimer) { clearTimeout(this.activityClearTimer); this.activityClearTimer = null; }
+    this.clearActivityExpiry();
     if (!this.activity) return;
     this.activity = null;
     this.broadcast({ type: 'activity', activity: null });
+  }
+
+  /**
+   * A human used the panel (clicked/typed into the page, or chose a toolbar
+   * command). End the agent's control effect even if its worker stays live.
+   * A later tool call starts a new activity; the tail of the current one cannot
+   * bring the effect back because end/pulse only match the current id.
+   */
+  humanTakeover(action) {
+    if (!this.activity) return false;
+    this.clearActivityExpiry();
+    this.activity = null;
+    this.broadcast({ type: 'activity', activity: null });
+    this.logger.debug?.(`egolite: human takeover (${action || 'input'}) ended agent activity.`);
+    return true;
   }
 
   async start() {
@@ -423,7 +629,10 @@ class EgoBridge {
     this.error = null;
     this.dialog = null;
     this.helloSeen = false;
-    this.resetActivity();
+    // Do not clear activity here: the very first lazily-started tool call
+    // begins its activity before request() starts the worker (and the
+    // auto-opened panel may start it through addSubscriber), so the effect
+    // must survive worker startup. fail(), reconnect() and dispose() clear it.
     this.buffer = '';
     this.stderr = '';
     this.startedAt = Date.now();
@@ -457,7 +666,9 @@ class EgoBridge {
     if (this.disposed || this.restartTimer) return;
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
-      if (!this.disposed && this.config.autoStart) void this.start().catch(() => {});
+      // This path only exists for a bridge that was already started on demand.
+      // Keep supervising it without bringing back the old eager startup.
+      if (!this.disposed) void this.start().catch(() => {});
     }, delay);
     this.restartTimer.unref?.();
   }
@@ -897,7 +1108,7 @@ function createToolDescription(config) {
   ].join('\n');
 }
 
-function createTool(config, manager) {
+function createTool(config, manager, hooks = {}) {
   const timeoutMs = 90000;
   const actions = [
     'navigate', 'snapshot', 'click', 'fill', 'select', 'press', 'type', 'hover', 'scroll', 'evaluate',
@@ -982,11 +1193,17 @@ function createTool(config, manager) {
       const sessionId = exec?.agent?.id ?? null;
       const parentSessionId = exec?.agent?.session?.header?.parentSession ?? null;
       const target = manager.targetFor(sessionId, parentSessionId);
-      // Every tool call lights up the panel's "agent operating" effect. The
-      // request the bridge sends carries the action so the badge can name it;
-      // the UI's own commands (address bar, tabs, mouse input) never do this.
+      // Every tool call lights up the panel's "agent operating" effect (kept
+      // for five minutes after the call settles) and lets the client auto-open
+      // the Ego Lite tab for the Session (or parent Session) actually using
+      // the tool. The request carries the action so the badge can name it;
+      // the UI's own commands (address bar, tabs, mouse input) never announce
+      // a tool use.
       const bridge = target.bridge;
       const activityId = bridge.beginAgentActivity(action);
+      try {
+        hooks.onToolUse?.({ sessionId, parentSessionId, action });
+      } catch { /* auto-open notification is best effort */ }
       try {
         return await bridge.request(action, rest, timeout, (sentAction) => bridge.pulseAgentActivity(activityId, sentAction));
       } finally {
@@ -1014,6 +1231,10 @@ export async function apply(ctx, rawConfig) {
   let toolDispose = null;
   let closeRoutes = [];
   const streams = new Set();
+  // Browser-side auto-open watchers. Unlike the panel streams below, these
+  // never subscribe to an EgoBridge and therefore never start a worker.
+  const usageStreams = new Set();
+  const usedToolSessions = new Map();
   const uiCommands = new Set([
     'navigate', 'back', 'forward', 'select_tab', 'new_tab', 'close_tab',
     'accept_dialog', 'dismiss_dialog',
@@ -1026,6 +1247,38 @@ export async function apply(ctx, rawConfig) {
   const queryOf = (req) => {
     try { return new URL(req.url || '/', 'http://127.0.0.1').searchParams; } catch { return new URLSearchParams(); }
   };
+
+  const writeUsage = (watcher, event) => {
+    if (watcher.blocked) return;
+    try {
+      if (!watcher.res.write(JSON.stringify(event) + '\n')) watcher.blocked = true;
+    } catch {
+      usageStreams.delete(watcher);
+    }
+  };
+  /**
+   * Tell always-on client modules that an agent actually called egolite.
+   * The browser opens the Ego Lite tab only if the visible Session (or the
+   * parent conversation of a subagent) is the Session recorded here. This
+   * notification path is intentionally separate from the frame SSE stream.
+   */
+  const announceToolUse = (info) => {
+    const sessionId = readSessionId(info?.sessionId);
+    if (!sessionId) return;
+    const event = {
+      type: 'tool-use',
+      sessionId,
+      parentSessionId: readSessionId(info?.parentSessionId),
+      action: typeof info?.action === 'string' ? info.action : '',
+      at: Date.now(),
+    };
+    usedToolSessions.delete(sessionId);
+    usedToolSessions.set(sessionId, event);
+    while (usedToolSessions.size > 256) usedToolSessions.delete(usedToolSessions.keys().next().value);
+    for (const watcher of [...usageStreams]) writeUsage(watcher, event);
+  };
+  const inputTakesOver = (events) => events.some((event) => event && typeof event === 'object'
+    && (event.kind !== 'mouseMove' || Number(event.buttons) > 0));
 
   /**
    * Close the UI streams that follow one session's or workspace's bridge so
@@ -1069,6 +1322,37 @@ export async function apply(ctx, rawConfig) {
       clearInterval(heartbeat);
       streams.delete(stream);
       bridge.removeSubscriber(sub);
+    };
+    req.on('close', cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
+  };
+
+  const toolUseHandler = (req, res) => {
+    if (req.method !== 'GET') {
+      res.writeHead(405, { allow: 'GET' });
+      res.end();
+      return;
+    }
+    res.writeHead(200, {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'cache-control': 'no-cache, no-store, no-transform',
+      'x-accel-buffering': 'no',
+      'connection': 'keep-alive',
+    });
+    const watcher = { res, blocked: false };
+    usageStreams.add(watcher);
+    res.on('drain', () => { watcher.blocked = false; });
+    // Reconnect / page reload catch-up: these are actual past tool calls only,
+    // so a Session with no tool use can never receive an auto-opened tab.
+    writeUsage(watcher, { type: 'usage', uses: [...usedToolSessions.values()] });
+    const heartbeat = setInterval(() => {
+      try { if (!watcher.blocked) watcher.res.write(JSON.stringify({ type: 'ping', t: Date.now() }) + '\n'); } catch { /* ignore */ }
+    }, 20000);
+    heartbeat.unref?.();
+    const cleanup = () => {
+      clearInterval(heartbeat);
+      usageStreams.delete(watcher);
     };
     req.on('close', cleanup);
     res.on('close', cleanup);
@@ -1162,6 +1446,7 @@ export async function apply(ctx, rawConfig) {
               writeJson(res, 500, { ok: false, error: `Could not save the task-space mapping: ${safeError(error).message}` });
               return;
             }
+            target.bridge.humanTakeover('map');
             const updated = manager.targetFor(sessionId);
             const scope = target.workspace ? `workspace "${target.workspace.title || target.workspace.id}"` : `session ${sessionId}`;
             logger.info?.(`egolite: ${scope} -> Ego task space "${updated.effective}"${unbind ? ' (default)' : ''}`);
@@ -1170,13 +1455,17 @@ export async function apply(ctx, rawConfig) {
             return;
           }
           if (payload.action === 'reconnect') {
-            await manager.targetFor(sessionId).bridge.reconnect();
+            const bridge = manager.targetFor(sessionId).bridge;
+            bridge.humanTakeover('reconnect');
+            await bridge.reconnect();
             res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
             res.end(JSON.stringify({ ok: true }));
             return;
           }
           if (payload.action === 'reload') {
-            const value = await manager.targetFor(sessionId).bridge.request('reload', {}, 60000);
+            const bridge = manager.targetFor(sessionId).bridge;
+            bridge.humanTakeover('reload');
+            const value = await bridge.request('reload', {}, 60000);
             writeJson(res, 200, { ok: true, result: value });
             return;
           }
@@ -1189,7 +1478,9 @@ export async function apply(ctx, rawConfig) {
             const args = payload.args && typeof payload.args === 'object' && !Array.isArray(payload.args)
               ? payload.args : {};
             const timeout = ['navigate', 'back', 'forward', 'new_tab', 'close_tab'].includes(command) ? 60000 : 30000;
-            const value = await manager.targetFor(sessionId).bridge.request(command, args, timeout);
+            const bridge = manager.targetFor(sessionId).bridge;
+            bridge.humanTakeover(`command:${command}`);
+            const value = await bridge.request(command, args, timeout);
             writeJson(res, 200, { ok: true, result: value });
             return;
           }
@@ -1198,7 +1489,11 @@ export async function apply(ctx, rawConfig) {
               writeJson(res, 400, { ok: false, error: 'input requires 1–512 events.' });
               return;
             }
-            await manager.targetFor(sessionId).bridge.request('input_batch', { events: payload.events }, 30000);
+            const bridge = manager.targetFor(sessionId).bridge;
+            // Hovering merely over the mirrored page is not a takeover. A
+            // click, drag, wheel, typed key or pasted text is.
+            if (inputTakesOver(payload.events)) bridge.humanTakeover('input');
+            await bridge.request('input_batch', { events: payload.events }, 30000);
             writeJson(res, 200, { ok: true });
             return;
           }
@@ -1223,6 +1518,7 @@ export async function apply(ctx, rawConfig) {
     closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/events`, handler: sseHandler }));
     closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/action`, handler: actionHandler }));
     closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: `${ROUTE_BASE}/spaces`, handler: spacesHandler }));
+    closeRoutes.push(ctx.webServer.register({ kind: 'exact', path: TOOL_USE_ROUTE, handler: toolUseHandler }));
     return () => {
       for (const close of closeRoutes.splice(0)) {
         try { close(); } catch { /* ignore */ }
@@ -1231,13 +1527,55 @@ export async function apply(ctx, rawConfig) {
   }, 'dsh-egolite: HTTP routes');
 
   ctx.effect(() => {
-    const dispose = ctx.tools.register(createTool(config, manager));
+    const dispose = ctx.tools.register(createTool(config, manager, { onToolUse: announceToolUse }));
     toolDispose = dispose;
     return () => {
       try { dispose(); } catch { /* ignore */ }
       if (toolDispose === dispose) toolDispose = null;
     };
   }, 'dsh-egolite: tool');
+
+  // Agents can also drive Ego Lite directly with `ego-browser nodejs …` from
+  // DSH's shell tools rather than through the egolite tool. Count only commands
+  // in command position (not quoted text / grep arguments) and wrap the tool
+  // dispatch so the same takeover effect starts, ends and auto-opens its panel.
+  // Reaching this point never starts a bridge worker; the panel stream does.
+  ctx.effect(() => {
+    if (typeof ctx.on !== 'function') return undefined;
+    const off = ctx.on('tools/execute', async (exec, next) => {
+      let bridge = null;
+      let activityId = null;
+      try {
+        const action = directEgoBrowserToolUse(exec);
+        if (action) {
+          const sessionId = readSessionId(exec?.agent?.id);
+          const parentSessionId = readSessionId(exec?.agent?.session?.header?.parentSession);
+          bridge = manager.targetFor(sessionId, parentSessionId).bridge;
+          activityId = bridge.beginAgentActivity(action);
+          try { announceToolUse({ sessionId, parentSessionId, action }); } catch { /* best effort */ }
+        }
+      } catch (error) {
+        logger.debug?.(`egolite: direct CLI activity detection failed: ${safeError(error).message}`);
+        if (bridge && activityId !== null) {
+          try { bridge.resetActivity(); } catch { /* ignore */ }
+        }
+        bridge = null;
+        activityId = null;
+      }
+      try {
+        return await next();
+      } finally {
+        if (bridge && activityId !== null) {
+          try { bridge.endAgentActivity(activityId); } catch { /* ignore */ }
+        }
+      }
+    });
+    return () => {
+      if (typeof off === 'function') {
+        try { off(); } catch { /* ignore */ }
+      }
+    };
+  }, 'dsh-egolite: direct ego-browser CLI');
 
   ctx.effect(() => () => {
     // End the UI streams first so every connected panel reconnects (or shows
@@ -1246,15 +1584,16 @@ export async function apply(ctx, rawConfig) {
       try { stream.bridge.removeSubscriber(stream.sub); } catch { /* ignore */ }
     }
     streams.clear();
+    for (const watcher of [...usageStreams]) {
+      try { watcher.res.end(); } catch { /* ignore */ }
+    }
+    usageStreams.clear();
+    usedToolSessions.clear();
     void manager.dispose();
   }, 'dsh-egolite: bridges');
 
-  if (config.autoStart) {
-    // Do not block plugin activation if Ego Lite is not running yet; the UI and
-    // tool surface the error and can reconnect later.
-    void manager.bridgeFor(config.taskSpaceName).start().catch((error) => {
-      logger.warn?.(`egolite auto-start failed: ${safeError(error).message}`);
-    });
-  }
-  logger.info?.(`DSH Eglite loaded: right-sidebar Ego Lite page and egolite tool are ready (default task space "${config.taskSpaceName}", per-workspace mappings from ${bindings.file}).`);
+  // Never start ego-browser, a task space, or a bridge worker here. The first
+  // actual use starts them: an egolite tool call, or opening the Ego Lite panel
+  // (whose event-stream subscription calls bridge.addSubscriber -> start()).
+  logger.info?.(`DSH Eglite loaded lazily: egolite tool is ready (default task space "${config.taskSpaceName}", per-workspace mappings from ${bindings.file}); ego-browser will start on first use.`);
 }

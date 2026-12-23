@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.4.3] — 2026-12-23
+
+The “direct CLI is agent activity too” release.
+
+### Added
+
+- **Direct `ego-browser nodejs` commands drive the same takeover effect.** Agents that bypass the `egolite` tool and run the Ego CLI from a DSH shell tool (such as `pwsh` / `bash` with a `command` argument) or submit it through `terminal_send` now light the panel's agent-in-control effect, name the action `ego-browser nodejs`, reset the five-minute inactivity countdown, and trigger the same use-based Ego Lite auto-open. The hook recognizes the CLI in command position with relative names, full quoted or unquoted paths, `&`, PowerShell backtick continuation, pipelines/separators and common wrappers such as `env`, `time`, `nohup` and `timeout`.
+- Direct CLI usage is routed through the same Session → DSH workspace → mapped Ego task space lookup as `egolite`, including parent-workspace inheritance for subagent tool calls. Registering the hook starts no worker or task space.
+
+### Unchanged
+
+- The effect still starts immediately, stays lit after the command returns, and clears immediately on human takeover (a late command completion cannot revive it) or after five minutes with no new tracked call. A later command shows it again.
+- Mentions inside arguments, search patterns, `echo`, comments, JS string literals or other CLI subcommands (`skill`, `--help`) are ignored. Only direct shell invocations that can be recognized statically are tracked; an unknown script that spawns `ego-browser` internally, or an indirect launcher such as `Start-Process`, is not inferred.
+
+## [1.4.2] — 2026-12-23
+
+The “open when used, stay while controlled” release.
+
+### Changed
+
+- **Lazy start.** Loading or enabling the plugin no longer launches `ego-browser`, creates or selects an Ego task space, or starts any bridge worker. The first `egolite` tool call or opening the Ego Lite panel starts only the concrete task space needed for that Session. The `autoStart` option is removed; existing profile values are simply ignored.
+- **Auto-open only after actual use.** The Ego Lite tab opens when the agent has called `egolite` in the Session currently shown in the sidebar, or in a subagent whose parent conversation is that Session. Merely loading DSH, changing Sessions, or performing UI operations no longer opens it. Each Session is auto-opened once per browser window; closing the tab afterwards is respected. A lightweight host-only notification stream (`GET /dsh-egolite/tool-use`) carries usage notices and never subscribes to a bridge or starts a worker.
+- **Agent-in-control effect stays through tool returns, with a five-minute idle timeout.** The gradient border, sweep and `Agent 正在操作` pill no longer disappear a few seconds after a tool returns. Each new `egolite` call resets a **5-minute (300-second) inactivity countdown**, and the pill follows the newest tool action. A human takeover — an embedded click, drag, wheel, key, paste or text input, or a manual panel navigation / reload / reconnect / tab / dialog command — clears it immediately; pure hover is not a takeover. After five minutes without a new tool call the effect clears automatically; a later call shows it again. A bridge failure/reconnect or plugin disposal also clears it. The existing star button still hides/shows the effect independently.
+- **Takeover is race-safe.** A human action clears the host activity immediately and cannot be re-lit by the tail of the same tool call; a later new agent call shows it again.
+
+### Fixed
+
+- Replaced the eager once-per-mount auto-open effect that opened Ego Lite for every Session and needlessly started a bridge while merely browsing DSH.
+- Activity survives the very first lazy startup (a tool call begins before the worker/auto-opened panel subscribes); failed workers still clear it so stale effects cannot linger.
+
+### Documentation
+
+- README and locale metadata now describe on-demand startup, use-triggered auto-open and the five-minute inactivity timeout for the effect.
+
 ## [1.4.1] — 2026-12-22
 
 The “two clean rows and a visible agent” release.

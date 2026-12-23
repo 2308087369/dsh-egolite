@@ -3,7 +3,6 @@
       name: 'dsh-plugin-egolite'
       config:
         taskSpaceName: DSH Ego Lite
-        autoStart: true
         frameQuality: 92
         frameMaxWidth: 3200
         frameMaxHeight: 2000

@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-egolite",
-  "version": "1.4.1",
+  "version": "1.4.3",
   "private": false,
   "license": "MIT",
   "author": "Bo Chen",
@@ -20,7 +20,7 @@
     "agent-browser",
     "chromium"
   ],
-  "description": "An embedded, directly interactive Ego Lite browser page (plus a read-only mirror) in DSH's right sidebar, with the egolite agent tool. Each DSH workspace can be mapped to its own agent-owned Ego task space.",
+  "description": "An embedded, directly interactive Ego Lite browser page (plus a read-only mirror) in DSH's right sidebar, with the egolite agent tool and direct ego-browser CLI activity tracking. Each DSH workspace can be mapped to its own agent-owned Ego task space.",
   "type": "module",
   "exports": {
     ".": "./index.js",

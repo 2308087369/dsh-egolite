@@ -91,7 +91,7 @@
 ### 界面与 Agent 受控特效
 
 - **两行头部，其余全给页面**：第一行是 Ego Lite 标识、连接状态、页面标题、分辨率徽标、`嵌入` / `只读` 开关、任务空间下拉框，以及安静地把鼠标悬停上去才会显示说明文字的图标按钮（受控特效、快捷键、刷新、重连）；第二行是前进/后退、地址栏和标签页。面板里不再有说明性文案、页脚或首次使用提示。
-- **Agent 受控特效**：Agent 调用 `egolite` 工具期间，页面区域四周出现缓慢流动的光环、呼吸式柔光与一道扫光，顶部浮出 `Agent 正在操作` 胶囊并标出当前动作（如 `click`、`snapshot`）；第一行的连接状态也会变成同色的 `Agent 正在操作`。工具返回后特效会短暂停留再淡出；连续调用时提示跟随最新动作。
+- **Agent 受控特效**：Agent 调用 `egolite` 工具期间，页面区域四周出现缓慢流动的光环、呼吸式柔光与一道扫光，顶部浮出 `Agent 正在操作` 胶囊并标出当前动作（如 `click`、`snapshot`）；第一行的连接状态也会变成同色的 `Agent 正在操作`。只要 Agent 仍在控制页面，效果就**一直保持**，不会在工具返回几秒后自动消失。除了 `egolite` 工具，Agent 用 shell / 终端工具**直接执行 `ego-browser nodejs …`（或 `ego-browser.exe`）也会点亮同一特效**，动作显示为 `ego-browser nodejs`（见下节）。每次新的 `egolite` 调用或直接 CLI 调用都会刷新上次活动时间，提示跟随最新动作。你亲自接手（在嵌入页面里点击、拖拽、滚轮、按键/输入文字，或使用面板的刷新、重连、地址/前进后退、标签页、对话框等手动操作）后立即结束；仅悬停不接管。**连续 5 分钟没有新的受控调用**后自动淡出；之后新的调用会再次显示。桥接失败/重连或插件停用也会清除提示。
 - **可隐藏**：第一行的星标按钮可随时关闭/开启这层受控特效，选择会记住（默认开启）。关闭后不再显示光环、扫光和操作胶囊，状态恢复为 `已连接`，Agent 和你的操作都不受影响。系统开启“减少动态效果”时动画会静止为静态描边。
 - **克制动效**：分段开关的滑块、标签悬停、按钮按压、加载进度条、弹窗/快捷键浮层都有短促的过渡；窄侧栏会逐级收起标题、品牌名、状态文字等次要元素，优先保留模式开关和操作按钮。
 
@@ -104,6 +104,18 @@
 - `snapshot` 读取可访问性树和 `ref`；`click` / `fill` 支持 ref、文本/角色、CSS 定位。
 - 弹窗打开时 `get_info` 会报告类型与文本；`accept_dialog`（prompt 可带 `promptText`）或 `dismiss_dialog` 继续。
 - 工具调用与 UI 操作共享同一个 Ego 页面；切换标签、导航、弹窗状态会实时同步。
+
+### 直接调用 `ego-browser` CLI
+
+Agent 也可以不用 `egolite` 工具，直接在 DSH 的 shell 工具（参数 `command` / `cmd`，如 `pwsh`、`bash`）或 `terminal_send`（提交执行的 `text`）里调用 CLI：
+
+```powershell
+ego-browser nodejs -e "await import('file:///C:/path/to/task.mjs')"
+```
+
+Host 在 `tools/execute` 阶段识别这类直接调用：它要求 `ego-browser` / `ego-browser.exe` 位于 shell 的**命令位置**，后续参数含 `nodejs`；支持相对命令名、完整路径（含带空格路径的引号）、`& "…\ego-browser.exe" nodejs …`、PowerShell 反引号续行、CRLF、`;` / `|` / `&&` / 括号命令块、前置环境变量以及 `env` / `time` / `nohup` / `timeout` 等常见包装。命中后在命令执行前点亮受控特效（运行中 `busy: true`，返回后同一 id 变为 `busy: false`），重置该工作区任务空间桥接的 5 分钟空闲计时并发出 `tool-use` 使用通知；因此“用到才打开”、子 Agent 继承父工作区以及人工接手立即清除的规则都与 `egolite` 工具一致。`announceToolUse` 只发轻量通知，不会仅因识别到命令就启动桥接进程。
+
+这只是对命令文本的静态识别，不会等待或控制该 CLI 脚本的页面。搜索参数、`echo` / `Write-Output` 的文本、注释、引号里的 JS 字符串、CLI 的其他子命令（`skill`、`--help` 等）不会触发；在 Node/Python 脚本内部再 `spawn` 子进程、`Start-Process` 等无法从命令位置静态看出的间接启动也不会被推断为直接调用（这类脚本仍可改用 `egolite` 工具，或使用可直接识别的 `ego-browser nodejs …` 命令）。
 
 ## 安装
 
@@ -120,8 +132,8 @@
    ```powershell
    dsh plugin --profile desktop add dsh-plugin-egolite
    ```
-3. 安装后插件会启用，并在右侧边栏自动打开 **Ego Lite** 标签。若没弹出，可在右侧边栏的引导页或 `+` 里选 **Ego Lite 浏览器**。
-4. 第一次连接需要几秒启动 `ego-browser nodejs`；状态变绿即 `已连接`。如果 Ego Lite 没运行或找不到 CLI，面板会显示错误、详情和「重新连接」。Agent 正在操作时状态会变为 `Agent 正在操作`。
+3. 安装并启用插件本身**不会**启动 `ego-browser`、创建/选择任务空间或自动打开标签页，不会打扰正在进行的对话。只有当 Agent 在你当前查看的会话（或其子代理）里真正调用 `egolite`，或在 shell / 终端工具里直接执行可识别的 `ego-browser nodejs …` 时，右侧才自动打开 **Ego Lite** 标签并启动所需的那个任务空间桥接。想自己先打开，可在右侧边栏的引导页或 `+` 里选 **Ego Lite 浏览器**；打开面板同样按需启动。
+4. 第一次使用或打开面板后需要几秒启动 `ego-browser nodejs`；状态变绿即 `已连接`。如果 Ego Lite 没运行或找不到 CLI，面板会显示错误、详情和「重新连接」。Agent 正在控制时状态和页面效果会变为 `Agent 正在操作`，直到你接手或连续 5 分钟没有新的 `egolite` / 直接 `ego-browser nodejs` 调用。
 
 **安装插件（本地目录，备选）**
 
@@ -137,13 +149,14 @@
 
 | 字段 | 默认 | 说明 |
 | --- | --- | --- |
-| `taskSpaceName` | `DSH Ego Lite` | 默认 Ego Lite 任务空间名，也是未映射工作区的回退值；插件启动时会预连接它。各工作区可在面板顶部选择独立的任务空间（见下节），不需要改这里。 |
-| `autoStart` | `true` | 加载插件就启动桥接并接上任务空间。 |
+| `taskSpaceName` | `DSH Ego Lite` | 默认 Ego Lite 任务空间名，也是未映射工作区的回退值；插件启动时不会预连接。各工作区可在面板顶部选择独立的任务空间（见下节），不需要改这里。 |
 | `frameQuality` | `92` | JPEG 质量，30–95。清晰度/带宽的第一旋钮。 |
 | `frameMaxWidth` / `frameMaxHeight` | `3200` / `2000` | CDP 帧最大尺寸，320–3840 / 240–2160。实际输出取 Ego 页面原生设备像素与上限的较小值；当前窗口为 2561×1203。 |
 | `frameIntervalMs` | `90` | 帧最小间隔（毫秒），50–1000；默认约 10–11 fps。 |
 
 注意：这些数字是**设备像素**（当前 Ego 窗口 1.5× DPR）；改小会降低清晰度，但也能减轻 CPU / 本机回环流压力。清晰度问题排查时先看顶栏的 `HD/SD 宽×高` 徽标。
+
+1.4.2 起移除了 `autoStart`：加载插件不会启动任何进程，已有旧配置里的 `autoStart` 会被忽略。桥接只在你打开 Ego Lite 面板或 Agent 真正调用 `egolite` / 直接运行可识别的 `ego-browser nodejs` 时按需启动；自动打开页签本身只由实际使用触发。调用返回后受控特效继续保留，只有人工接手或 **5 分钟没有新的受控调用**才清除。
 
 ## 按工作区选择 Ego 任务空间
 
@@ -175,9 +188,13 @@
 DSH Desktop / Web UI
    └─ Ego Lite 侧栏（React；模式、地址栏、标签、对话框、键盘/鼠标输入）
           │  SSE /dsh-egolite/events      POST /dsh-egolite/action
+   └─ 常驻的轻量使用通知监听（按当前查看的会话判断）
+          │  GET /dsh-egolite/tool-use（仅 NDJSON 通知，绝不订阅画面/不启动进程）
           ▼
 DSH Host 插件 index.js
-   ├─ egolite 工具（snapshot/click/…）→ BridgeManager：按 Session → DSH 工作区 → 映射的任务空间
+   ├─ egolite 工具（snapshot/click/…）→ 标记“该会话在用” → BridgeManager：Session → DSH 工作区 → 映射的任务空间
+   ├─ tools/execute 包装：识别 shell / terminal_send 中直接运行的 ego-browser nodejs → 同一 BridgeManager、同一 activity 与 tool-use
+   │      └─ 每次调用重置 5 分钟空闲计时；人工在面板里点击/输入/导航后立即清除 Agent 受控状态
    └─ EgoBridge × N（每个任务空间一个；127.0.0.1 随机端口 + 随机 token，NDJSON）
           ▼
 ego-browser nodejs  →  bridge.mjs（各自的任务空间、各自的选中页）
@@ -188,6 +205,8 @@ ego-browser nodejs  →  bridge.mjs（各自的任务空间、各自的选中页
 ```
 
 - 工作进程由 `ego-browser nodejs -e` 启动；因为 ego-browser 运行脚本期间不会转发该进程的 stdout/stdin，所以走本机回环 TCP，而不是管道。token 只在进程启动参数里，不接受公网访问。
+- 所有启动都是惰性的：插件加载只注册工具、HTTP 路由和客户端模块；没有 `autoStart` 预热。工具按 Session 解析出目标任务空间后，才为该空间创建服务器/工作进程；手动打开面板也只在面板订阅时才启动它所属空间的一个桥。使用通知 watcher 与面板流分离，始终不触发 `addSubscriber`，所以仅仅挂着监听不会启动 Ego。
+- 自动打开按**当前侧边栏显示的会话**判断：Host 在工具真正开始执行时通知 `tool-use`；客户端只在当前会话（或工具调用来自它的子代理）确实使用过 `egolite` 或直接运行了受控的 `ego-browser nodejs` 后打开 Ego Lite 页签，不因打开/切换 DSH 会话或页面刷新而盲目弹出。每个会话在每个浏览器窗口内自动打开一次，之后你手动关闭就不会再被反复打扰。Agent 受控特效由 Host 的 `activity` 状态驱动，正常工具返回**不会**立即清除；每次新的 `egolite` 调用或直接 CLI 调用重置 **5 分钟（300 秒）空闲计时**，到期后自动清除。人工接管、桥接断开/重连或插件停用会立即清除；该特效仍可用星标按钮单独隐藏。
 - 画面帧尺寸取 CDP 的 `metadata.deviceWidth/Height`（CSS px）做坐标映射；输入坐标用 `object-fit: contain` 的布局换算到页面 CSS 像素。帧本身可以是设备像素（更大），映射仍按 CSS px，所以显示与点击都准。
 - 输入在客户端按 12 ms 合批并合并连续 `mouseMove`；快捷键在面板 scope 处理（地址栏、键盘代理、标签/模式按钮都会走统一入口）。
 - 插件停用会结束桥接并释放连接；Ego 里的任务空间 / 标签页保留，重新启用后可继续。重连会保留任务空间并替换工作进程，不切页面。
@@ -210,6 +229,7 @@ ego-browser nodejs  →  bridge.mjs（各自的任务空间、各自的选中页
 - 工作区映射的验证：Host 侧用假的 `workspaceRegistry` 与临时数据目录跑过路由、持久化（`task-spaces.json`）、校验、SSE 清理与目录刷新；另用真实的 `ego-browser` 进程做端到端验证：两个工作区分别绑定到两个真实的 Agent 任务空间后，`egolite` 工具在同一时刻各自看到自己的页面，互不切页；同一工作区的另一个 Session 跟随映射；子 Agent 继承父会话所在工作区的映射；改绑后该工作区的其他 SSE 连接被关闭并切到新空间，其他工作区的连接不受影响。测试所用的临时任务空间在结束后已关闭。侧栏面板的下拉框另用无头渲染（真实 `client.js` 挂到假的 DSH slot 宿主 + mock 的 `/events`、`/spaces`、`/action` 响应）验证过：列表标注/禁用用户空间、默认选中、切换后 POST `map` 并重连事件流、选回默认发送空 `spaceName`；尚未在真实 GUI 里逐个点击验证。
 - 基础 UI 审查做过一次（独立 reviewer）并按意见修复了可发现性/焦点/加载反馈/对话框无障碍/标签语义等问题；分享截图统一用演示页，不包含私人账号内容。
 - 1.4.1 的界面改版：无头渲染（真实 `client.js`）覆盖两行头部、说明文案已移除、受控特效随 `activity` 消息出现/隐藏/记住偏好、模式切换等 42 项检查；另用真实 Chromium 加载打包后的同一份 `client.js`（mock 事件流提供合成演示页），在 320–1240 px 多种宽度、浅色/深色主题下截图检查布局溢出，并校验顶栏没有控件被挤出或溢出。
+- 1.4.3 的直接 CLI 验证：真实 Host 插件 + 真实 `ego-browser nodejs` 桥接（临时 Agent 任务空间）的 51 项检查通过，覆盖 PowerShell / bash 常见调用形态、带空格路径、包装器、子代理 `terminal_send`、误触发排除、下游返回值不变、人工接手立即清除且迟到的返回不会复活特效、空闲自动清除与再次点亮；另加真实 DSH 内的安装与调用验证。
 
 ## Credit & license
 

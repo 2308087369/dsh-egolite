@@ -691,9 +691,10 @@ window.__ModuleLoader__.load({
         }
         if (message.type === 'activity') {
           // Who is driving the browser right now: the host broadcasts an
-          // `activity` entry for each egolite tool call and a null once it
-          // settles and its linger window expires. UI-originated commands
-          // never emit this, so the effect cannot be triggered by local input.
+          // `activity` entry for each egolite tool call, restarts its
+          // five-minute idle window on each new call, and sends null after
+          // five minutes without one. UI-originated commands and a human
+          // takeover clear it immediately in the host.
           emit({ activity: message.activity && typeof message.activity === 'object' ? message.activity : null });
           return;
         }
@@ -2029,41 +2030,124 @@ window.__ModuleLoader__.load({
           inject: () => ({ translate: t }),
         }, EgoTitle)), 'egolite: tab title');
 
-        // Auto-open the Ego Lite page once per Session in this browser window.
-        // Re-opening on a fresh page load is intentional: the split is the
-        // plugin's main surface. Closing the tab afterwards is respected.
+        // Open Ego Lite after an agent uses the egolite tool in the Session
+        // being viewed (or in a subagent of that Session). Merely viewing or
+        // switching Sessions, page load, and UI actions never open the tab.
+        // The watcher uses a lightweight host-only notification stream: it
+        // never subscribes a panel, so it cannot start ego-browser.
         ctx.effect(() => {
           let cancelled = false;
-          const seen = new Set();
+          let controller = null;
+          let retryTimer = null;
+          let attempt = 0;
+          const used = new Map();
+          const opened = new Set();
           const failures = new Map();
-          const timers = new Set();
-          const attempt = () => {
+          const openTimers = new Set();
+
+          const hasUse = (sessionId) => {
+            for (const event of used.values()) {
+              if (event.sessionId === sessionId || event.parentSessionId === sessionId) return true;
+            }
+            return false;
+          };
+          const currentSession = () => {
+            try {
+              const value = ctx.sidebarRight?.mounted?.getSnapshot?.();
+              return typeof value === 'string' && value ? value : null;
+            } catch { return null; }
+          };
+          const tryOpen = () => {
             if (cancelled) return;
-            let sessionId;
-            try { sessionId = ctx.sidebarRight.mounted.getSnapshot(); } catch { return; }
-            if (sessionId === undefined || sessionId === null || seen.has(sessionId)) return;
-            if ((failures.get(sessionId) || 0) >= 24) return;
+            const sessionId = currentSession();
+            if (!sessionId || opened.has(sessionId) || !hasUse(sessionId)) return;
+            if ((failures.get(sessionId) || 0) >= 32) return;
             try {
               ctx.sidebarRight.openTab(KIND);
-              seen.add(sessionId);
+              opened.add(sessionId);
               failures.delete(sessionId);
             } catch (error) {
               failures.set(sessionId, (failures.get(sessionId) || 0) + 1);
-              const timer = setTimeout(() => { timers.delete(timer); attempt(); }, 250);
-              timers.add(timer);
+              const timer = setTimeout(() => { openTimers.delete(timer); tryOpen(); }, 250);
+              openTimers.add(timer);
             }
           };
+          const remember = (event) => {
+            if (!event || typeof event !== 'object') return;
+            const sid = typeof event.sessionId === 'string' && event.sessionId ? event.sessionId : null;
+            if (!sid) return;
+            used.delete(sid);
+            used.set(sid, {
+              sessionId: sid,
+              parentSessionId: typeof event.parentSessionId === 'string' && event.parentSessionId ? event.parentSessionId : null,
+            });
+            while (used.size > 512) used.delete(used.keys().next().value);
+          };
+          const receive = (message) => {
+            if (!message || typeof message !== 'object') return;
+            if (message.type === 'usage' && Array.isArray(message.uses)) {
+              for (const event of message.uses) remember(event);
+              tryOpen();
+            } else if (message.type === 'tool-use') {
+              remember(message);
+              tryOpen();
+            }
+          };
+          const connect = async () => {
+            if (cancelled || controller) return;
+            if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+            const ctrl = new AbortController();
+            controller = ctrl;
+            try {
+              const response = await fetch(apiPath('/dsh-egolite/tool-use'), {
+                signal: ctrl.signal,
+                cache: 'no-store',
+                headers: { accept: 'application/x-ndjson' },
+              });
+              if (!response.ok || !response.body) throw new Error(`HTTP ${response.status}`);
+              attempt = 0;
+              const reader = response.body.getReader();
+              const decoder = new TextDecoder();
+              let buffer = '';
+              for (;;) {
+                const { value, done } = await reader.read();
+                if (cancelled || ctrl.signal.aborted) return;
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                let index;
+                while ((index = buffer.indexOf('\n')) >= 0) {
+                  const line = buffer.slice(0, index);
+                  buffer = buffer.slice(index + 1);
+                  if (!line.trim()) continue;
+                  let message;
+                  try { message = JSON.parse(line); } catch { continue; }
+                  receive(message);
+                }
+              }
+              if (cancelled || ctrl.signal.aborted || controller !== ctrl) return;
+              throw new Error('Tool-use stream closed.');
+            } catch (error) {
+              if (cancelled || ctrl.signal.aborted || controller !== ctrl) return;
+              controller = null;
+              attempt += 1;
+              const wait = Math.min(5000, 500 * Math.pow(1.6, Math.min(attempt, 5)));
+              retryTimer = setTimeout(() => { retryTimer = null; void connect(); }, wait);
+            }
+          };
+
           let unsubscribe = () => {};
-          try { unsubscribe = ctx.sidebarRight.mounted.subscribe(attempt); } catch { /* handled by delayed attempt below */ }
-          attempt();
-          const later = [setTimeout(attempt, 500), setTimeout(attempt, 1200), setTimeout(attempt, 2500)];
+          try { unsubscribe = ctx.sidebarRight.mounted.subscribe(tryOpen); } catch { /* retried on usage and below */ }
+          const later = [setTimeout(tryOpen, 500), setTimeout(tryOpen, 1200), setTimeout(tryOpen, 2500)];
+          void connect();
           return () => {
             cancelled = true;
+            if (controller) { try { controller.abort(); } catch { /* ignore */ } controller = null; }
+            if (retryTimer) clearTimeout(retryTimer);
             try { unsubscribe(); } catch { /* ignore */ }
-            for (const timer of timers) clearTimeout(timer);
+            for (const timer of openTimers) clearTimeout(timer);
             for (const timer of later) clearTimeout(timer);
           };
-        }, 'egolite: auto-open');
+        }, 'egolite: usage auto-open');
 
         ctx.effect(() => () => {
           for (const client of liveClients.values()) {
